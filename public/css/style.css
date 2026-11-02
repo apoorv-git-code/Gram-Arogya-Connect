@@ -680,7 +680,7 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
 .abha-card__profile { padding-right: 140px; min-height: 118px; }
 .abha-card__identity { min-width: 0; }
 .abha-card__qr { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 126px; display: grid; justify-items: center; gap: 4px; }
-.abha-card__qr svg { width: 112px; height: 112px; padding: 6px; background: var(--surface); border-radius: 10px; box-shadow: 0 7px 18px rgba(0,0,0,.16); }
+.abha-card__qr svg { width: 112px; height: 112px; padding: 6px; background: #fff; /* QR must stay white in every theme */ border-radius: 10px; box-shadow: 0 7px 18px rgba(0,0,0,.16); }
 .abha-card__qr small { color: rgba(255,255,255,.82); font-size: 7px; font-weight: 700; letter-spacing: .04em; }
 .qr-loading { display: grid; place-items: center; width: 112px; height: 112px; color: rgba(255,255,255,.72); border: 1px dashed rgba(255,255,255,.35); border-radius: 10px; font-size: 11px; font-weight: 800; }
 .abha-card__qr.is-error .qr-loading { font-size: 8px; text-align: center; padding: 8px; }
