@@ -722,3 +722,11 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
 
 /* ===== S3 — icons (sprite icons, see HANDOFF.md). Colour = currentColor; size = 1.25em unless a context rule below says otherwise. ===== */
 .icon { display: inline-block; width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.22em; pointer-events: none; }
+
+/* S3 shell: sidebar help card, profile row, topbar location */
+.support-icon .icon { width: 19px; height: 19px; vertical-align: 0; }
+.support-arrow .icon { width: 18px; height: 18px; vertical-align: -.3em; }
+.sidebar__profile > span:last-child .icon { width: 20px; height: 20px; color: var(--muted); vertical-align: 0; }
+.location-button { display: inline-flex; align-items: center; gap: 6px; }
+.location-button .icon { width: 16px; height: 16px; vertical-align: 0; }
+@media (max-width: 620px) { .location-button .icon { width: 19px; height: 19px; } }
