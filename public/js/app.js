@@ -3,6 +3,24 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
+/* ---------- Icons (S3) ----------
+   One inline SVG sprite (<svg id="gac-icons"> at the top of index.html, Lucide icons, ISC licence).
+   icon('arrow-right')                      -> '<svg class="icon" aria-hidden="true">...</svg>' (decorative)
+   icon('lock', { label: 'Encrypted' })     -> same, but exposed to screen readers (role="img")
+   icon('x', { class: 'my-extra-class' })   -> extra class on the <svg>
+   setIcon(svgOrParent, 'mic-off')          -> swap the icon of an existing <svg class="icon">
+   Colour is always currentColor, so icons follow the theme. Size comes from CSS (.icon, then per-context rules). */
+function icon(name, opts = {}) {
+  if (!document.getElementById('i-' + name)) console.warn('[icon] unknown icon name:', name);
+  const cls = opts.class ? `icon ${opts.class}` : 'icon';
+  const a11y = opts.label ? ` role="img" aria-label="${escapeHTML(opts.label)}"` : ' aria-hidden="true" focusable="false"';
+  return `<svg class="${cls}"${a11y}><use href="#i-${name}"></use></svg>`;
+}
+function setIcon(target, name) {
+  const use = target && (target.matches && target.matches('use') ? target : target.querySelector('use'));
+  if (use) use.setAttribute('href', '#i-' + name);
+}
+
 /* Theme API (S1). window.GACTheme = { set(mode), get(), onChange(cb) } — mode: 'light' | 'dark' | 'system'.
    The pre-paint boot script in <head> applies data-theme; this wraps it. Also: resolved() -> 'light'|'dark'. */
 (() => {

@@ -718,3 +718,7 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
   .pm-backdrop { background: rgba(10,29,24,.47); }
   .profile-menu { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: calc(100vh - 24px - env(safe-area-inset-bottom, 0px)); border-radius: 22px; }
 }
+
+
+/* ===== S3 — icons (sprite icons, see HANDOFF.md). Colour = currentColor; size = 1.25em unless a context rule below says otherwise. ===== */
+.icon { display: inline-block; width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.22em; pointer-events: none; }
