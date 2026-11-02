@@ -16,6 +16,20 @@ function icon(name, opts = {}) {
   const a11y = opts.label ? ` role="img" aria-label="${escapeHTML(opts.label)}"` : ' aria-hidden="true" focusable="false"';
   return `<svg class="${cls}"${a11y}><use href="#i-${name}"></use></svg>`;
 }
+/* Image fallback (S3): if an <img> fails to load (404 / offline cache miss) swap it for an icon placeholder that keeps
+   the same classes (so size/shape stay), the same alt text (as aria-label) and follows the theme. */
+function imageFallback(img) {
+  if (!(img instanceof HTMLImageElement) || img.dataset.fallbackDone) return;
+  img.dataset.fallbackDone = '1';
+  const alt = img.getAttribute('alt') || '';
+  const holder = document.createElement('span');
+  holder.className = `${img.className} img-fallback`.trim();
+  if (alt) { holder.setAttribute('role', 'img'); holder.setAttribute('aria-label', alt); } else holder.setAttribute('aria-hidden', 'true');
+  holder.innerHTML = icon(/sunita-tai/.test(img.currentSrc || img.src) ? 'user-round' : 'hospital');
+  img.replaceWith(holder);
+}
+document.addEventListener('error', event => { if (event.target instanceof HTMLImageElement) imageFallback(event.target); }, true);
+
 function setIcon(target, name) {
   const use = target && (target.matches && target.matches('use') ? target : target.querySelector('use'));
   if (use) use.setAttribute('href', '#i-' + name);
@@ -268,6 +282,7 @@ const medicines = [];
 document.addEventListener('DOMContentLoaded', init);
 
 function init() {
+  $$('img').forEach(img => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) imageFallback(img); }); // failed before the listener existed
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
   const preferredLanguage = state.language;

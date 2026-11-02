@@ -771,3 +771,9 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
 .chat-form button { display: grid; place-items: center; }
 .chat-form button .icon { width: 18px; height: 18px; vertical-align: 0; }
 .toast > span .icon { width: 17px; height: 17px; stroke-width: 2.4; vertical-align: 0; }
+
+/* S3 image fallback placeholder (see imageFallback() in app.js) */
+.img-fallback { display: grid; place-items: center; overflow: hidden; color: var(--green-ink); background: var(--surface-3); border-radius: 50%; }
+.img-fallback .icon { width: 56%; height: 56%; stroke-width: 1.6; vertical-align: 0; }
+.hero-brand-logo.img-fallback { aspect-ratio: 1; height: auto; }
+.assistant-avatar .img-fallback { width: 100%; height: 100%; border-radius: 0; }
