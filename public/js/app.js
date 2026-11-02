@@ -211,7 +211,7 @@ const phraseBook = {
   'Wednesday, 17 September': ['बुधवार, 17 सितंबर', 'बुधवार, 17 सप्टेंबर'], 'Updated 12 September 2026': ['12 सितंबर 2026 को अपडेट', '12 सप्टेंबर 2026 रोजी अद्ययावत'],
   'View prescription': ['पर्चा देखें', 'प्रिस्क्रिप्शन पाहा'], 'Morning': ['सुबह', 'सकाळ'], 'Afternoon': ['दोपहर', 'दुपार'], 'Night': ['रात', 'रात्र'],
   'After breakfast': ['नाश्ते के बाद', 'नाश्त्यानंतर'], 'After lunch': ['दोपहर के भोजन के बाद', 'दुपारच्या जेवणानंतर'], 'After dinner': ['रात के भोजन के बाद', 'रात्रीच्या जेवणानंतर'],
-  'Mark taken': ['लिया हुआ दर्ज करें', 'घेतल्याची नोंद करा'], '✓ Taken': ['✓ लिया', '✓ घेतले'],
+  'Mark taken': ['लिया हुआ दर्ज करें', 'घेतल्याची नोंद करा'], 'Taken': ['लिया', 'घेतले'],
   'ABHA HEALTH RECORDS': ['ABHA स्वास्थ्य रिकॉर्ड', 'ABHA आरोग्य नोंदी'], 'Your health story, safely together.': ['आपकी स्वास्थ्य कहानी, सुरक्षित और एक साथ।', 'तुमचा आरोग्य इतिहास, सुरक्षित आणि एकत्र.'],
   'Important information for you and your care team, even with low connectivity.': ['कम नेटवर्क में भी आपके और देखभाल टीम के लिए जरूरी जानकारी।', 'कमी नेटवर्कमध्येही तुमच्यासाठी आणि आरोग्य टीमसाठी महत्त्वाची माहिती.'],
   'Name': ['नाम', 'नाव'], 'ABHA number': ['ABHA नंबर', 'ABHA क्रमांक'], '✓ Verified': ['✓ सत्यापित', '✓ सत्यापित'],
@@ -823,9 +823,9 @@ function renderMedicines() {
   $('#medicine-list').innerHTML = medicines.map(item => `
     <div class="medicine-row">
       <div class="medicine-time"><strong>${item.time}</strong><small>${translate(item.phase)}</small></div>
-      <span class="medicine-pill">◒</span>
+      <span class="medicine-pill">${icon('pill')}</span>
       <div class="medicine-info"><strong>${item.name}</strong><small>${translate(item.note)}</small></div>
-      <button class="dose-button${state.doses[item.id] ? ' is-taken' : ''}" data-dose="${item.id}">${translate(state.doses[item.id] ? '✓ Taken' : 'Mark taken')}</button>
+      <button class="dose-button${state.doses[item.id] ? ' is-taken' : ''}" data-dose="${item.id}">${state.doses[item.id] ? `${icon('check')} ${translate('Taken')}` : translate('Mark taken')}</button>
     </div>`).join('');
   $$('[data-dose]').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.dose;
