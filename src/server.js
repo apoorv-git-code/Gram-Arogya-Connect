@@ -44,6 +44,8 @@ app.use(cors({ origin: clientOrigin }));
 app.use(express.json({ limit: '1mb' }));
 app.use(sanitize);
 app.use('/api', apiLimiter);
+// Authenticated API responses must never be stored by browsers, proxies or the service worker.
+app.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 
 app.use(express.static(publicDir, { extensions: ['html'], maxAge: staticMaxAge, etag: true }));
 app.use('/api/v1', apiRoutes);

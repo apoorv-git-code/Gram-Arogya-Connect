@@ -82,6 +82,14 @@ const phraseBook = {
   'Offline-ready': ['ऑफ़लाइन तैयार', 'ऑफलाइन तयार'],
   'Connected village care': ['जुड़ी हुई ग्रामीण स्वास्थ्य सेवा', 'जोडलेली ग्राम आरोग्यसेवा'],
   'Language': ['भाषा', 'भाषा'],
+  'View profile': ['प्रोफ़ाइल देखें', 'प्रोफाइल पहा'],
+  'Appearance': ['दिखावट', 'दिसणे'],
+  'Light': ['हल्का', 'फिकट'],
+  'Dark': ['गहरा', 'गडद'],
+  'System': ['सिस्टम', 'सिस्टम'],
+  'Log out': ['लॉग आउट', 'लॉग आउट'],
+  'Patient': ['मरीज़', 'रुग्ण'],
+  'ASHA worker': ['आशा कार्यकर्ता', 'आशा कार्यकर्ती'],
   'Home': ['मुख्य पृष्ठ', 'मुख्यपृष्ठ'],
   'Health check': ['स्वास्थ्य जाँच', 'आरोग्य तपासणी'],
   'Teleconsultation': ['टेलीपरामर्श', 'दूरस्थ सल्ला'],
@@ -250,6 +258,7 @@ function init() {
   initAccount();
   bindNavigation();
   bindActions();
+  bindProfileMenu();
   renderDates();
   renderSlots();
   renderSymptoms();
@@ -412,6 +421,158 @@ function closeAllOverlays() {
   $$('.modal').forEach(modal => modal.hidden = true);
   $('#assistant-drawer').hidden = true;
   document.body.style.overflow = '';
+}
+
+/* ---------- Profile menu + logout (S2) ---------- */
+const profileMenu = { trigger: null };
+
+function openProfileMenu(trigger) {
+  const root = $('#profile-menu-root');
+  if (!root) return;
+  if (!currentUser) { showAuth(); return; }
+  profileMenu.trigger = trigger;
+  $$('[data-action="profile-menu"]').forEach(b => b.setAttribute('aria-expanded', String(b === trigger)));
+  fillProfileMenu();
+  root.hidden = false;
+  positionProfileMenu();
+  const first = $('#profile-menu .pm-item');
+  if (first) first.focus();
+}
+
+function closeProfileMenu(returnFocus = true) {
+  const root = $('#profile-menu-root');
+  if (!root || root.hidden) return;
+  root.hidden = true;
+  $$('[data-action="profile-menu"]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  const trigger = profileMenu.trigger;
+  profileMenu.trigger = null;
+  if (returnFocus && trigger && trigger.isConnected) trigger.focus();
+}
+
+function fillProfileMenu() {
+  $('#pm-login').textContent = currentUser?.loginId || 'Secure account';
+  const role = $('#pm-role');
+  role.hidden = false;
+  role.textContent = translate(currentUser?.role === 'asha' ? 'ASHA worker' : 'Patient');
+  syncProfileMenuChecks();
+}
+
+function syncProfileMenuChecks() {
+  const mode = window.GACTheme ? window.GACTheme.get() : 'system';
+  $$('[data-theme-opt]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.themeOpt === mode)));
+  $$('[data-lang-opt]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.langOpt === state.language)));
+}
+
+function positionProfileMenu() {
+  const menu = $('#profile-menu'), trigger = profileMenu.trigger;
+  if (!menu || !trigger) return;
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 8, edge = 12;
+  if (vw <= 620) { menu.style.cssText = ''; return; } // CSS renders a bottom sheet on phones
+  const r = trigger.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  let left, top;
+  if (trigger.closest('.sidebar')) { left = r.left; top = r.top - h - gap; }
+  else { left = r.right - w; top = r.bottom + gap; }
+  left = Math.max(edge, Math.min(left, vw - w - edge));
+  top = Math.max(edge, Math.min(top, vh - h - edge));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
+function bindProfileMenu() {
+  const root = $('#profile-menu-root'), menu = $('#profile-menu');
+  if (!root || !menu) return;
+  $$('[data-action="profile-menu"]').forEach(button => button.addEventListener('click', () => {
+    if (!root.hidden) closeProfileMenu(); else openProfileMenu(button);
+  }));
+  $('.pm-backdrop', root).addEventListener('click', () => closeProfileMenu());
+  menu.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.pm === 'profile') { closeProfileMenu(false); openModal('profile'); }
+    else if (button.dataset.pm === 'logout') logout();
+    else if (button.dataset.themeOpt) { window.GACTheme.set(button.dataset.themeOpt); syncProfileMenuChecks(); }
+    else if (button.dataset.langOpt) { applyLanguage(button.dataset.langOpt); positionProfileMenu(); }
+  });
+  if (window.GACTheme) window.GACTheme.onChange(syncProfileMenuChecks);
+  document.addEventListener('keydown', event => {
+    if (root.hidden) return;
+    if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); closeProfileMenu(); return; }
+    const keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const items = $$('button:not([disabled])', menu), at = items.indexOf(document.activeElement);
+    let next;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = at < 0 ? 0 : (at + 1) % items.length;
+    else next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length;
+    items[next].focus();
+  });
+  window.addEventListener('resize', () => { if (!root.hidden) positionProfileMenu(); });
+  window.addEventListener('hashchange', () => closeProfileMenu(false));
+  window.addEventListener('online', retryPendingLogout);
+  // Browser Back can restore a frozen copy of the page (bfcache). If the session is gone, reload to the login screen.
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    fetch('/api/v1/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => { if (!r.ok) location.reload(); })
+      .catch(() => {});
+  });
+}
+
+let loggingOut = false;
+async function logout() {
+  if (loggingOut) return;
+  loggingOut = true;
+  const button = $('[data-pm="logout"]');
+  if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+  let serverOk = true;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const response = await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+    clearTimeout(timer);
+    serverOk = response.ok || response.status === 401; // 401 = session already ended on the server
+  } catch { serverOk = false; }
+  clearClientSession();
+  try {
+    if (serverOk) localStorage.removeItem('gac-logout-retry'); else localStorage.setItem('gac-logout-retry', '1');
+    sessionStorage.setItem('gac-logged-out', serverOk ? 'ok' : 'offline');
+  } catch { /* storage is optional */ }
+  // Full reload to '/' drops every in-memory value and the #hash, and always lands on the login screen.
+  location.replace('/');
+}
+
+function clearClientSession() {
+  try { state.socket?.disconnect(); } catch { /* already closed */ }
+  state.socket = null;
+  clearInterval(state.callTimer);
+  state.callTimer = null;
+  state.mediaStream?.getTracks().forEach(track => track.stop());
+  state.mediaStream = null;
+  closeProfileMenu(false);
+  closeAllOverlays();
+  try {
+    Object.keys(localStorage)
+      .filter(key => key.startsWith('gac-profile:') || key === 'gac-doses')
+      .forEach(key => localStorage.removeItem(key));
+  } catch { /* storage is optional */ }
+  currentUser = null;
+  state.profile = { ...defaultProfile };
+  state.selectedSymptoms = new Set();
+  state.doses = {};
+  const qr = $('#abha-share-qr');
+  if (qr) { qr.innerHTML = ''; qr.dataset.loaded = 'false'; }
+  ['#asha-patient-list', '#asha-patient-record'].forEach(sel => { const el = $(sel); if (el) { el.innerHTML = ''; if (sel.endsWith('record')) el.hidden = true; } });
+  updateProfileUI();
+  showAuth();
+}
+
+function retryPendingLogout() {
+  try { if (localStorage.getItem('gac-logout-retry') !== '1') return; } catch { return; }
+  fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
+    .then(r => { if (r.ok || r.status === 401) localStorage.removeItem('gac-logout-retry'); })
+    .catch(() => {});
 }
 
 function openAssistant() {
@@ -848,7 +1009,7 @@ function appendChat(message, role) {
 }
 
 function captureStaticText() {
-  const roots = [$('#app-loader'), $('#app'), $('#profile-modal'), $('#sos-modal'), $('#location-modal'), $('#assistant-drawer'), $('#toast')].filter(Boolean);
+  const roots = [$('#app-loader'), $('#app'), $('#profile-modal'), $('#profile-menu-root'), $('#sos-modal'), $('#location-modal'), $('#assistant-drawer'), $('#toast')].filter(Boolean);
   staticTextNodes = [];
   roots.forEach(root => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -886,6 +1047,7 @@ function applyLanguage(language) {
   updateProfileUI();
   updateSidebarTooltips();
   applySidebarState();
+  syncProfileMenuChecks();
   navigate(location.hash.replace('#', '') || 'home', false);
 }
 
@@ -951,6 +1113,16 @@ async function initAccount() {
   if (remembered?.loginId) $('#auth-login').value = remembered.loginId;
   $('#auth-remember').checked = Boolean(remembered?.loginId);
   showAuth();
+  retryPendingLogout();
+  try {
+    const flag = sessionStorage.getItem('gac-logged-out');
+    if (flag) {
+      sessionStorage.removeItem('gac-logged-out');
+      $('#auth-subtitle').textContent = flag === 'ok'
+        ? 'You have been logged out.'
+        : 'Logged out on this device. You were offline, so the server session will be ended when you are back online.';
+    }
+  } catch { /* storage is optional */ }
 }
 function bindAccountUI(){
   $('#auth-form')?.addEventListener('submit', submitAuth);
