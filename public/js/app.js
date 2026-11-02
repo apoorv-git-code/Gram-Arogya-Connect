@@ -909,7 +909,7 @@ async function ensureDoctorShareQr(force = false) {
 function updateProfileUI() {
   $$('[data-user-name]').forEach(item => item.textContent = state.profile.name);
   const initials = String(state.profile.name || currentUser?.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  $$('.avatar').forEach(item => item.textContent = initials || 'U');
+  $$('.avatar:not(.avatar--doctor)').forEach(item => item.textContent = initials || 'U'); // S3: keep the doctor placeholder icon
   $('#record-conditions').textContent = translate(state.profile.conditions || 'None recorded');
   $('#record-allergies').textContent = translate(state.profile.allergies || 'None recorded');
   $('#record-blood').textContent = state.profile.bloodGroup || 'None recorded';
