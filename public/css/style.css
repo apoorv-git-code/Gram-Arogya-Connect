@@ -742,3 +742,16 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
 .privacy-note span .icon, .secure-consult i .icon { width: 12px; height: 12px; stroke-width: 2.8; vertical-align: 0; }
 .help-panel__icon .icon { width: 26px; height: 26px; vertical-align: 0; }
 .result-icon .icon { width: 24px; height: 24px; vertical-align: 0; }
+
+/* S3 teleconsultation */
+.consult-room__secure .icon { width: 12px; height: 12px; vertical-align: 0; }
+.doctor-placeholder > span .icon { width: 40px; height: 40px; stroke-width: 1.6; vertical-align: 0; }
+.avatar--doctor .icon { width: 26px; height: 26px; vertical-align: 0; }
+.call-controls button .icon { width: 20px; height: 20px; vertical-align: 0; }
+.mode-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mode-switch button .icon { width: 15px; height: 15px; vertical-align: 0; }
+.device-row > span .icon { width: 16px; height: 16px; vertical-align: 0; }
+.check-state .icon { width: 12px; height: 12px; stroke-width: 3; vertical-align: 0; }
+.schedule-card > span .icon { width: 20px; height: 20px; vertical-align: 0; }
+.schedule-card > b { display: grid; place-items: center; }
+.schedule-card > b .icon { width: 18px; height: 18px; vertical-align: 0; }

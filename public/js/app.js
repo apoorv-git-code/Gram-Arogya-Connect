@@ -183,7 +183,7 @@ const phraseBook = {
   'Connect securely with a PHC doctor, share your symptom summary, and receive clear next steps.': ['PHC डॉक्टर से सुरक्षित जुड़ें, लक्षण साझा करें और आगे के स्पष्ट निर्देश पाएँ।', 'PHC डॉक्टरांशी सुरक्षितपणे जोडा, लक्षणे शेअर करा आणि पुढील स्पष्ट सूचना मिळवा.'],
   'Private consultation': ['निजी परामर्श', 'खाजगी सल्ला'],
   'Ready to connect': ['जुड़ने के लिए तैयार', 'जोडण्यासाठी तयार'],
-  '⌾ Encrypted': ['⌾ सुरक्षित', '⌾ सुरक्षित'],
+  'Encrypted': ['सुरक्षित', 'सुरक्षित'],
   'Mute': ['म्यूट', 'म्यूट'], 'Camera': ['कैमरा', 'कॅमेरा'], 'End': ['समाप्त', 'समाप्त'],
   'CONSULTATION MODE': ['परामर्श का तरीका', 'सल्ल्याचा प्रकार'],
   'How would you like to connect?': ['आप कैसे जुड़ना चाहेंगे?', 'तुम्हाला कसे जोडायचे आहे?'],
@@ -742,7 +742,7 @@ async function startConsultation() {
         : translate('Audio only');
       $$('#microphone-check, #camera-check').forEach(item => {
         const indicator = item.closest('.device-row').querySelector('.check-state');
-        indicator.textContent = '✓';
+        indicator.innerHTML = icon('check');
         indicator.classList.remove('check-state--idle');
       });
     }
@@ -778,6 +778,7 @@ function toggleMicrophone() {
   const button = $('#toggle-mic');
   if (track) track.enabled = !track.enabled;
   button.classList.toggle('is-off');
+  setIcon(button, button.classList.contains('is-off') ? 'mic-off' : 'mic');
   $('small', button).textContent = button.classList.contains('is-off')
     ? (state.language === 'hi' ? 'अनम्यूट' : state.language === 'mr' ? 'अनम्यूट' : 'Unmute')
     : translate('Mute');
@@ -789,6 +790,7 @@ function toggleCamera() {
   if (track) track.enabled = !track.enabled;
   button.classList.toggle('is-off');
   $('#local-video').hidden = button.classList.contains('is-off') || !track;
+  setIcon(button, button.classList.contains('is-off') ? 'video-off' : 'video');
   $('small', button).textContent = button.classList.contains('is-off')
     ? (state.language === 'hi' ? 'कैमरा चालू' : state.language === 'mr' ? 'कॅमेरा सुरू' : 'Camera on')
     : translate('Camera');
@@ -808,10 +810,12 @@ function endConsultation() {
   const button = $('#start-consultation');
   button.hidden = false;
   button.disabled = false;
-  button.innerHTML = `${translate('Start consultation')} <span>→</span>`;
+  button.innerHTML = `${translate('Start consultation')} ${icon('arrow-right')}`;
   $$('.mode-switch button').forEach(item => item.disabled = false);
   $('#toggle-mic').classList.remove('is-off');
   $('#toggle-camera').classList.remove('is-off');
+  setIcon($('#toggle-mic'), 'mic');
+  setIcon($('#toggle-camera'), 'video');
   showToast(state.language === 'hi' ? 'परामर्श समाप्त' : state.language === 'mr' ? 'सल्ला समाप्त' : 'Consultation ended', state.language === 'hi' ? 'सारांश आपके स्वास्थ्य रिकॉर्ड में जोड़ा गया।' : state.language === 'mr' ? 'सारांश तुमच्या आरोग्य नोंदीत जोडला.' : 'A summary was added to your health records.');
 }
 

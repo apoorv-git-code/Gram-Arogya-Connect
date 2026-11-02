@@ -131,31 +131,31 @@
         </section>
 
         <section class="page" data-view="teleconsult" aria-labelledby="teleconsult-title">
-          <div class="page-intro teleconsult-intro"><div><span class="eyebrow-chip">VIDEO & AUDIO CARE</span><h1 id="teleconsult-title">Talk to a doctor from home.</h1><p>Connect securely with a PHC doctor, share your symptom summary, and receive clear next steps.</p></div><span class="secure-consult"><i>✓</i> Private consultation</span></div>
+          <div class="page-intro teleconsult-intro"><div><span class="eyebrow-chip">VIDEO & AUDIO CARE</span><h1 id="teleconsult-title">Talk to a doctor from home.</h1><p>Connect securely with a PHC doctor, share your symptom summary, and receive clear next steps.</p></div><span class="secure-consult"><i><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg></i> Private consultation</span></div>
           <div class="teleconsult-layout">
             <article class="consult-room">
               <div id="consult-preview" class="consult-preview">
                 <div class="consult-preview__mesh" aria-hidden="true"></div>
                 <video id="local-video" autoplay muted playsinline hidden></video>
-                <div id="doctor-placeholder" class="doctor-placeholder"><span>+</span><strong>No consultation started</strong><small>Your selected PHC will connect you to an available clinician</small></div>
-                <div class="consult-room__top"><span id="consult-room-status" class="consult-room__status"><i></i> Ready to connect</span><span class="consult-room__secure">⌾ Encrypted</span></div>
+                <div id="doctor-placeholder" class="doctor-placeholder"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stethoscope"></use></svg></span><strong>No consultation started</strong><small>Your selected PHC will connect you to an available clinician</small></div>
+                <div class="consult-room__top"><span id="consult-room-status" class="consult-room__status"><i></i> Ready to connect</span><span class="consult-room__secure"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg> Encrypted</span></div>
                 <div id="consult-timer" class="consult-timer" hidden>00:00</div>
-                <div id="call-controls" class="call-controls" hidden><button id="toggle-mic" type="button" aria-label="Mute microphone">♩<small>Mute</small></button><button id="toggle-camera" type="button" aria-label="Turn camera off">▣<small>Camera</small></button><button id="end-consultation" class="call-control--end" type="button" aria-label="End consultation">×<small>End</small></button></div>
+                <div id="call-controls" class="call-controls" hidden><button id="toggle-mic" type="button" aria-label="Mute microphone"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg><small>Mute</small></button><button id="toggle-camera" type="button" aria-label="Turn camera off"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-video"></use></svg><small>Camera</small></button><button id="end-consultation" class="call-control--end" type="button" aria-label="End consultation"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-phone-off"></use></svg><small>End</small></button></div>
               </div>
               <div class="consult-setup">
                 <div><p>CONSULTATION MODE</p><h3>How would you like to connect?</h3></div>
-                <div class="mode-switch" role="group" aria-label="Consultation mode"><button class="is-selected" data-consult-mode="video" type="button"><span>▣</span> Video call</button><button data-consult-mode="audio" type="button"><span>☏</span> Audio only</button></div>
-                <button id="start-consultation" class="btn btn--primary btn--wide" type="button">Start consultation <span>→</span></button>
+                <div class="mode-switch" role="group" aria-label="Consultation mode"><button class="is-selected" data-consult-mode="video" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-video"></use></svg> Video call</button><button data-consult-mode="audio" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-phone"></use></svg> Audio only</button></div>
+                <button id="start-consultation" class="btn btn--primary btn--wide" type="button">Start consultation <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-right"></use></svg></button>
                 <small class="consent-copy">By continuing, you consent to sharing your current profile and selected symptoms with the doctor.</small>
               </div>
             </article>
 
             <aside class="consult-sidebar">
               <article class="panel doctor-card">
-                <div class="doctor-card__identity"><span class="avatar avatar--doctor">+</span><div><span class="availability"><i></i> Care team</span><h3>Clinician assigned when you connect</h3><small>Based on your selected PHC</small></div></div>
+                <div class="doctor-card__identity"><span class="avatar avatar--doctor"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stethoscope"></use></svg></span><div><span class="availability"><i></i> Care team</span><h3>Clinician assigned when you connect</h3><small>Based on your selected PHC</small></div></div>
               </article>
-              <article class="panel device-check"><div class="panel__header"><div><p>BEFORE YOU JOIN</p><h3>Device check</h3></div><button id="rerun-device-check" class="text-btn" type="button">Check again</button></div><div class="device-row"><span>⌁</span><div><strong>Network</strong><small id="network-check">Connection looks good</small></div><i class="check-state">✓</i></div><div class="device-row"><span>♩</span><div><strong>Microphone</strong><small id="microphone-check">Checked when call starts</small></div><i class="check-state check-state--idle">·</i></div><div class="device-row"><span>▣</span><div><strong>Camera</strong><small id="camera-check">Checked when call starts</small></div><i class="check-state check-state--idle">·</i></div></article>
-              <button id="schedule-consultation" class="schedule-card" type="button"><span>□</span><div><strong>Schedule for later</strong><small>Choose a doctor and preferred time</small></div><b>→</b></button>
+              <article class="panel device-check"><div class="panel__header"><div><p>BEFORE YOU JOIN</p><h3>Device check</h3></div><button id="rerun-device-check" class="text-btn" type="button">Check again</button></div><div class="device-row"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wifi"></use></svg></span><div><strong>Network</strong><small id="network-check">Connection looks good</small></div><i class="check-state"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"></use></svg></i></div><div class="device-row"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg></span><div><strong>Microphone</strong><small id="microphone-check">Checked when call starts</small></div><i class="check-state check-state--idle">·</i></div><div class="device-row"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-video"></use></svg></span><div><strong>Camera</strong><small id="camera-check">Checked when call starts</small></div><i class="check-state check-state--idle">·</i></div></article>
+              <button id="schedule-consultation" class="schedule-card" type="button"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar-clock"></use></svg></span><div><strong>Schedule for later</strong><small>Choose a doctor and preferred time</small></div><b aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg></b></button>
             </aside>
           </div>
 
