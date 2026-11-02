@@ -1081,11 +1081,13 @@ function updateConnectionState() {
 }
 
 let toastTimer;
-function showToast(title, message, icon = '✓') {
+/* 3rd arg: an icon name ('check', 'triangle-alert', ...) or the legacy glyphs '✓' / '!' that existing callers pass. */
+function showToast(title, message, glyph = 'check') {
   clearTimeout(toastTimer);
   $('#toast-title').textContent = title;
   $('#toast-message').textContent = message;
-  $('#toast-icon').textContent = icon;
+  const toastIcon = glyph === '!' ? 'triangle-alert' : (glyph === '✓' ? 'check' : glyph);
+  $('#toast-icon').innerHTML = icon(toastIcon);
   $('#toast').classList.add('is-visible');
   toastTimer = setTimeout(() => $('#toast').classList.remove('is-visible'), 3500);
 }

@@ -764,3 +764,10 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
 /* S3 ASHA workspace */
 .asha-patient-button span .icon { width: 15px; height: 15px; vertical-align: -.2em; }
 #sync-icon .icon { width: 16px; height: 16px; vertical-align: -.25em; }
+
+/* S3 overlays: close buttons, SOS, chat, toast */
+.close-button .icon { width: 18px; height: 18px; vertical-align: 0; }
+.sos-symbol--sent .icon { width: 34px; height: 34px; stroke-width: 2.4; vertical-align: 0; }
+.chat-form button { display: grid; place-items: center; }
+.chat-form button .icon { width: 18px; height: 18px; vertical-align: 0; }
+.toast > span .icon { width: 17px; height: 17px; stroke-width: 2.4; vertical-align: 0; }
