@@ -730,3 +730,9 @@ button > *, .btn > *, .mini-btn > *, .text-btn > *, .quick-card > *, .nav-item >
 .location-button { display: inline-flex; align-items: center; gap: 6px; }
 .location-button .icon { width: 16px; height: 16px; vertical-align: 0; }
 @media (max-width: 620px) { .location-button .icon { width: 19px; height: 19px; } }
+
+/* S3 home: buttons, quick actions */
+.btn .icon { width: 18px; height: 18px; vertical-align: 0; }
+.quick-card__icon .icon { width: 22px; height: 22px; vertical-align: 0; }
+.quick-card > b { display: grid; place-items: center; }
+.quick-card > b .icon { width: 18px; height: 18px; vertical-align: 0; }
