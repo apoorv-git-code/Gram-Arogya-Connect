@@ -3,6 +3,43 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
+/* Theme API (S1). window.GACTheme = { set(mode), get(), onChange(cb) } — mode: 'light' | 'dark' | 'system'.
+   The pre-paint boot script in <head> applies data-theme; this wraps it. Also: resolved() -> 'light'|'dark'. */
+(() => {
+  const KEY = 'gac_theme', MODES = ['light', 'dark', 'system'], root = document.documentElement, subs = new Set();
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const readMode = () => { try { const m = localStorage.getItem(KEY); return MODES.includes(m) ? m : 'system'; } catch { return 'system'; } };
+  const resolveTheme = m => (m === 'dark' || (m === 'system' && !!(mq && mq.matches))) ? 'dark' : 'light';
+  const apply = () => {
+    if (typeof window.__gacApplyTheme === 'function') return window.__gacApplyTheme();
+    const m = readMode(); root.setAttribute('data-theme', resolveTheme(m)); root.setAttribute('data-theme-mode', m);
+  };
+  const syncMeta = theme => $$('meta[name="theme-color"]').forEach(el => {
+    if (!el.dataset.light) el.dataset.light = el.getAttribute('content') || '';
+    el.setAttribute('content', theme === 'dark' ? '#0c1513' : el.dataset.light);
+  });
+  let last = root.getAttribute('data-theme') + '|' + root.getAttribute('data-theme-mode');
+  const notify = () => {
+    const theme = root.getAttribute('data-theme') || 'light', mode = root.getAttribute('data-theme-mode') || 'system', sig = theme + '|' + mode;
+    syncMeta(theme);
+    if (sig === last) return; last = sig;
+    subs.forEach(cb => { try { cb({ mode, theme }); } catch { /* a listener must not break theming */ } });
+  };
+  new MutationObserver(notify).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-theme-mode'] });
+  window.addEventListener('storage', e => { if (e.key === KEY) apply(); });
+  syncMeta(root.getAttribute('data-theme') || resolveTheme(readMode()));
+  window.GACTheme = {
+    set(mode) {
+      if (!MODES.includes(mode)) mode = 'system';
+      try { localStorage.setItem(KEY, mode); } catch { /* storage is optional */ }
+      apply();
+    },
+    get: () => readMode(),
+    resolved: () => root.getAttribute('data-theme') || resolveTheme(readMode()),
+    onChange(cb) { if (typeof cb !== 'function') return () => {}; subs.add(cb); return () => subs.delete(cb); }
+  };
+})();
+
 const defaultProfile = {
   name: '', age: null, gender: '', bloodGroup: '', village: '',
   conditions: '', allergies: '', abhaIdMasked: null, primaryHealthCenter: ''
