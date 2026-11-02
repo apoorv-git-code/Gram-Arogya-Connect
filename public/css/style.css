@@ -70,47 +70,47 @@ button { color: inherit; }
 .brand-mark { position: relative; flex: 0 0 auto; display: inline-grid; place-items: center; width: 43px; height: 43px; color: #fff; background: var(--green); border-radius: 14px; box-shadow: 0 8px 18px rgba(11,107,93,.22); }
 .brand-mark__cross { font: 700 27px/1 sans-serif; transform: translateY(-1px); }
 .brand-mark__leaf { position: absolute; width: 9px; height: 15px; right: 6px; bottom: 5px; border-radius: 10px 2px 10px 2px; transform: rotate(22deg); background: #86d7a7; border: 2px solid var(--green); }
-.brand-mark--large { width: 76px; height: 76px; margin: 0 auto; border-radius: 24px; background: #fff; color: var(--green); box-shadow: 0 22px 55px rgba(0,0,0,.2); }
+.brand-mark--large { width: 76px; height: 76px; margin: 0 auto; border-radius: 24px; background: var(--surface); color: var(--green-ink); box-shadow: 0 22px 55px rgba(0,0,0,.2); }
 .brand-mark--large .brand-mark__cross { font-size: 42px; }
-.brand-mark--large .brand-mark__leaf { right: 10px; bottom: 8px; width: 14px; height: 22px; border-color: #fff; }
+.brand-mark--large .brand-mark__leaf { right: 10px; bottom: 8px; width: 14px; height: 22px; border-color: var(--surface); }
 .brand-mark--small { width: 34px; height: 34px; border-radius: 11px; }
 .brand-mark--small .brand-mark__cross { font-size: 22px; }
 
 /* Shell */
 .app-shell { min-height: 100vh; }
-.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; display: flex; flex-direction: column; width: var(--sidebar); padding: 26px 20px 18px; overflow-y: auto; background: rgba(255,255,255,.97); border-right: 1px solid var(--line); }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; display: flex; flex-direction: column; width: var(--sidebar); padding: 26px 20px 18px; overflow-y: auto; background: rgb(var(--glass-rgb) / 0.97); border-right: 1px solid var(--line); }
 .brand { display: flex; gap: 12px; align-items: center; padding: 0 8px; color: inherit; text-decoration: none; }
 .brand > span:last-child { display: flex; flex-direction: column; }
 .brand strong { font: 800 17px/1.25 "Manrope", sans-serif; letter-spacing: -.03em; }
 .brand small { margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .03em; }
-.version-badge { display: inline-flex; margin-left: 3px; padding: 2px 5px; color: var(--green); background: var(--mint); border-radius: 5px; font-size: 7px; letter-spacing: 0; vertical-align: middle; }
+.version-badge { display: inline-flex; margin-left: 3px; padding: 2px 5px; color: var(--green-ink); background: var(--mint); border-radius: 5px; font-size: 7px; letter-spacing: 0; vertical-align: middle; }
 .side-nav { display: grid; gap: 5px; margin-top: 36px; }
-.nav-item { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 46px; padding: 0 13px; color: #64716e; background: transparent; border: 0; border-radius: 13px; font-size: 13px; font-weight: 600; text-align: left; transition: .2s ease; }
-.nav-item:hover { color: var(--ink); background: #f3f7f5; }
-.nav-item.is-active { color: var(--green); background: var(--mint); }
+.nav-item { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 46px; padding: 0 13px; color: var(--ink-soft); background: transparent; border: 0; border-radius: 13px; font-size: 13px; font-weight: 600; text-align: left; transition: .2s ease; }
+.nav-item:hover { color: var(--ink); background: var(--surface-2); }
+.nav-item.is-active { color: var(--green-ink); background: var(--mint); }
 .nav-icon { display: grid; place-items: center; width: 27px; height: 27px; font-size: 20px; }
-.sidebar__support { width:100%; cursor:pointer; text-align:left; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: auto; padding: 15px 12px; background: #f2f8f5; border: 1px solid #e2eee9; border-radius: 16px; }
-.support-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--green); background: #fff; border-radius: 10px; font-weight: 800; }
+.sidebar__support { width:100%; cursor:pointer; text-align:left; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: auto; padding: 15px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; }
+.support-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--green-ink); background: var(--surface); border-radius: 10px; font-weight: 800; }
 .sidebar__support .support-copy, .sidebar__profile > span:nth-child(2) { min-width: 0; display: flex; flex-direction: column; }
 .sidebar__support strong, .sidebar__profile strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar__support small, .sidebar__profile small { margin-top: 2px; color: var(--muted); font-size: 10px; }
-.sidebar__support .support-arrow { color: var(--green); font-size:18px; }
+.sidebar__support .support-arrow { color: var(--green-ink); font-size:18px; }
 .sidebar__profile { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; margin-top: 13px; padding: 12px 7px; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--line); }
 .main { min-height: 100vh; margin-left: var(--sidebar); }
-.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: 76px; padding: 0 clamp(24px, 4vw, 56px); background: rgba(245,248,246,.94); border-bottom: 1px solid rgba(218,228,224,.8); backdrop-filter: blur(16px); }
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: 76px; padding: 0 clamp(24px, 4vw, 56px); background: rgb(var(--glass-rgb) / 0.94); border-bottom: 1px solid rgba(218,228,224,.8); backdrop-filter: blur(16px); }
 .topbar__mobile-brand { display: none; }
-.view-heading p, .section-heading p, .panel__header p, .assistant-banner p, .help-panel > p, .prescription-card > p, .queue-card__head p, .modal__header p, .modal__panel--sos p { margin: 0 0 4px; color: var(--green); font-size: 9px; font-weight: 800; letter-spacing: .15em; }
+.view-heading p, .section-heading p, .panel__header p, .assistant-banner p, .help-panel > p, .prescription-card > p, .queue-card__head p, .modal__header p, .modal__panel--sos p { margin: 0 0 4px; color: var(--green-ink); font-size: 9px; font-weight: 800; letter-spacing: .15em; }
 .view-heading h2 { margin: 0; font: 700 18px/1.3 "Manrope", sans-serif; letter-spacing: -.025em; }
 .topbar__actions { display: flex; align-items: center; gap: 10px; }
-.connection-pill { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; color: #407067; background: #eaf4f0; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.connection-pill { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; color: var(--green-ink); background: var(--surface-3); border-radius: 99px; font-size: 11px; font-weight: 700; }
 .connection-pill i, .live-dot i { width: 7px; height: 7px; background: #2cad72; border-radius: 50%; box-shadow: 0 0 0 3px rgba(44,173,114,.12); }
-.connection-pill.is-offline { color: #876928; background: #fbf2df; }
+.connection-pill.is-offline { color: var(--amber-ink); background: var(--amber); }
 .connection-pill.is-offline i { background: #d49a2f; }
-.language-picker select { height: 36px; padding: 0 30px 0 12px; color: #52605c; background: #fff; border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 11px; font-weight: 700; }
+.language-picker select { height: 36px; padding: 0 30px 0 12px; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; outline: none; font-size: 11px; font-weight: 700; }
 .avatar-button { display: grid; place-items: center; padding: 0; background: none; border: 0; }
 .avatar { display: inline-grid; place-items: center; flex: 0 0 auto; color: #fff; background: linear-gradient(145deg, #188574, #075a4e); border-radius: 50%; font-weight: 800; }
 .avatar--small { width: 36px; height: 36px; font-size: 11px; }
-.avatar--large { width: 60px; height: 60px; border: 3px solid rgba(255,255,255,.65); font-size: 17px; }
+.avatar--large { width: 60px; height: 60px; border: 3px solid rgb(var(--glass-rgb) / 0.65); font-size: 17px; }
 .avatar--warm { background: #bb6b49; }.avatar--cool { background: #5277a8; }.avatar--green { background: #548966; }
 .content { max-width: 1380px; margin: 0 auto; padding: 28px clamp(24px, 4vw, 56px) 70px; }
 .page { display: none; animation: pageIn .32s ease both; }
