@@ -956,9 +956,9 @@ function getCurrentLocation() {
 
 async function syncOfflineRecords() {
   const button = $('#sync-button');
-  const icon = $('#sync-icon');
+  const syncIcon = $('#sync-icon');
   button.disabled = true;
-  if (icon) icon.style.animation = 'loaderPulse .7s linear infinite';
+  if (syncIcon) syncIcon.style.animation = 'loaderPulse .7s linear infinite';
   const records = [
     
     { patientName: 'Fatima Momin', visitDate: new Date().toISOString(), type: 'Infant vaccination' }
@@ -968,12 +968,12 @@ async function syncOfflineRecords() {
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.message || 'Sync failed');
     $('#offline-count').textContent = '0';
-    button.innerHTML = `<span id="sync-icon">✓</span> ${translate('Records synced')}`;
+    button.innerHTML = `<span id="sync-icon">${icon('check')}</span> ${translate('Records synced')}`;
     const syncMessage = state.language === 'hi' ? `${payload.data.recordsProcessed} रिकॉर्ड PHC तक पहुँचे।` : state.language === 'mr' ? `${payload.data.recordsProcessed} नोंदी PHC पर्यंत पोहोचल्या.` : `${payload.data.recordsProcessed} records reached the PHC.`;
     showToast(translate('Sync complete'), syncMessage);
   } catch (error) {
     showToast(translate('Still saved offline'), translate('We’ll retry when the connection improves.'), '!');
-    button.innerHTML = `<span id="sync-icon">↻</span> ${translate('Retry sync')}`;
+    button.innerHTML = `<span id="sync-icon">${icon('refresh-cw')}</span> ${translate('Retry sync')}`;
   } finally {
     button.disabled = false;
     const currentIcon = $('#sync-icon');
@@ -1121,7 +1121,7 @@ async function loadAshaPatients(){
   if(currentUser?.role!=='asha') return;
   const list=$('#asha-patient-list'); if(!list)return; list.innerHTML='<div class="empty-state">Loading patients…</div>';
   try{const r=await fetch('/api/v1/asha/patients',{credentials:'same-origin'});const p=await r.json();if(!r.ok)throw new Error(p.message||'Could not load patients'); const rows=p.data||[];
-    list.innerHTML=rows.length?rows.map(x=>`<button type="button" class="visit-row asha-patient-button" data-asha-patient="${escapeHTML(x.patientId)}"><span class="avatar">${escapeHTML((x.name||'P').split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())}</span><div><strong>${escapeHTML(x.name)}</strong><small>${escapeHTML(x.village||'Village not added')}</small></div><span>${escapeHTML(x.primaryHealthCenter||'PHC not selected')}</span><span>Open →</span></button>`).join(''):'<div class="empty-state">No patient accounts yet.</div>';
+    list.innerHTML=rows.length?rows.map(x=>`<button type="button" class="visit-row asha-patient-button" data-asha-patient="${escapeHTML(x.patientId)}"><span class="avatar">${escapeHTML((x.name||'P').split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())}</span><div><strong>${escapeHTML(x.name)}</strong><small>${escapeHTML(x.village||'Village not added')}</small></div><span>${escapeHTML(x.primaryHealthCenter||'PHC not selected')}</span><span>Open ${icon('arrow-right')}</span></button>`).join(''):'<div class="empty-state">No patient accounts yet.</div>';
     $$('[data-asha-patient]',list).forEach(b=>b.addEventListener('click',()=>showAshaPatient(rows.find(x=>x.patientId===b.dataset.ashaPatient))));
   }catch(e){list.innerHTML=`<div class="empty-state">${escapeHTML(e.message)}</div>`;}
 }
