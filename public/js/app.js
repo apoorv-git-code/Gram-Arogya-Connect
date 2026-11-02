@@ -618,7 +618,7 @@ function renderMedicines() {
   const percent = medicines.length ? Math.round((complete / medicines.length) * 100) : 0;
   $('#dose-summary').textContent = medicines.length ? (state.language === 'hi' ? `${medicines.length} में से ${complete} लिया` : state.language === 'mr' ? `${medicines.length} पैकी ${complete} घेतले` : `${complete} of ${medicines.length} taken`) : 'No medicines added';
   $('#adherence-value').textContent = `${percent}%`;
-  $('.adherence-ring').style.background = `conic-gradient(var(--green) 0 ${percent}%, #dce7e3 ${percent}% 100%)`;
+  $('.adherence-ring').style.background = `conic-gradient(var(--green) 0 ${percent}%, var(--surface-4) ${percent}% 100%)`;
 }
 
 function populateProfileForm() {

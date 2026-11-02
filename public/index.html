@@ -8,6 +8,14 @@
   <meta name="theme-color" content="#087968">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Gram Arogya Connect</title>
+  <script>
+  /* GAC theme boot (S1): runs before first paint. Mode in localStorage "gac_theme" = light|dark|system (default system). */
+  (function(){var d=document.documentElement,mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');
+  function mode(){try{var m=localStorage.getItem('gac_theme');return m==='light'||m==='dark'?m:'system'}catch(e){return'system'}}
+  function apply(){var m=mode(),dark=m==='dark'||(m==='system'&&!!(mq&&mq.matches));d.setAttribute('data-theme',dark?'dark':'light');d.setAttribute('data-theme-mode',m)}
+  apply();if(mq){var f=function(){if(mode()==='system')apply()};mq.addEventListener?mq.addEventListener('change',f):mq.addListener&&mq.addListener(f)}
+  window.__gacApplyTheme=apply})();
+  </script>
   <link rel="stylesheet" href="/css/style.css?v=1.5.6">
 </head>
 <body>
