@@ -674,7 +674,7 @@ async function bookAppointment() {
     confirmation.innerHTML=`<strong>Visit confirmed · Token ${escapeHTML(booking.tokenNumber)}</strong><br>${escapeHTML(state.selectedSlot)} at ${escapeHTML(facility)}`;
     showToast('Appointment confirmed',`Your token is ${booking.tokenNumber}.`); await fetchQueue();
   } catch (error) { showToast('Booking not saved',error.message || 'Please try again when connected.','!'); }
-  finally { button.disabled=false; button.innerHTML=`${translate('Confirm appointment')} <span>→</span>`; }
+  finally { button.disabled=false; button.innerHTML=`${translate('Confirm appointment')} ${icon('arrow-right')}`; }
 }
 
 function initRealtimeQueue() {
