@@ -252,15 +252,15 @@ const phraseBook = {
 let staticTextNodes = [];
 
 const symptoms = [
-  { id: 'fever', label: 'Fever', icon: '♨' },
-  { id: 'cough', label: 'Cough', icon: '◌' },
-  { id: 'headache', label: 'Headache', icon: '◉' },
-  { id: 'stomach', label: 'Stomach pain', icon: '◇' },
-  { id: 'dizziness', label: 'Dizziness', icon: '≈' },
-  { id: 'weakness', label: 'Weakness', icon: '↘' },
-  { id: 'breathing', label: 'Breathlessness', icon: '≋' },
-  { id: 'chest', label: 'Chest pain', icon: '♡' },
-  { id: 'maternal', label: 'Pregnancy concern', icon: '○' }
+  { id: 'fever', label: 'Fever', icon: 'thermometer' },
+  { id: 'cough', label: 'Cough', icon: 'wind' },
+  { id: 'headache', label: 'Headache', icon: 'brain' },
+  { id: 'stomach', label: 'Stomach pain', icon: 'zap' },
+  { id: 'dizziness', label: 'Dizziness', icon: 'orbit' },
+  { id: 'weakness', label: 'Weakness', icon: 'battery-low' },
+  { id: 'breathing', label: 'Breathlessness', icon: 'waves' },
+  { id: 'chest', label: 'Chest pain', icon: 'heart-pulse' },
+  { id: 'maternal', label: 'Pregnancy concern', icon: 'baby' }
 ];
 
 const medicines = [];
@@ -601,7 +601,7 @@ function openAssistant() {
 function renderSymptoms() {
   $('#symptom-grid').innerHTML = symptoms.map(item => `
     <button class="symptom-card${state.selectedSymptoms.has(item.id) ? ' is-selected' : ''}" type="button" data-symptom="${item.id}" aria-pressed="${state.selectedSymptoms.has(item.id)}">
-      <span aria-hidden="true">${item.icon}</span><strong>${translate(item.label)}</strong>
+      <span aria-hidden="true">${icon(item.icon)}</span><strong>${translate(item.label)}</strong>
     </button>`).join('');
   $$('.symptom-card').forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.symptom;
@@ -628,7 +628,7 @@ function assessSymptoms() {
   const resultAction = urgent ? translate('Talk to a doctor') : translate('Book a visit');
   result.className = `result-card${urgent ? ' is-urgent' : ''}`;
   result.innerHTML = `
-    <span class="result-icon">${urgent ? '!' : '✓'}</span>
+    <span class="result-icon">${icon(urgent ? 'triangle-alert' : 'check')}</span>
     <div><h3>${resultTitle}</h3><p>${resultCopy}</p></div>
     <button class="btn ${urgent ? 'btn--danger' : 'btn--primary'}" data-result-action>${resultAction}</button>`;
   result.hidden = false;
