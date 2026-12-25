@@ -45,6 +45,11 @@ app.use(express.json({ limit: '1mb' }));
 app.use(sanitize);
 app.use('/api', apiLimiter);
 
+app.use(['/doctor', '/doctor.html','/api'], (req,res,next) => {
+  res.set('Cache-Control','private, no-store');
+  res.set('Referrer-Policy','no-referrer');
+  next();
+});
 app.use(express.static(publicDir, { extensions: ['html'], maxAge: staticMaxAge, etag: true }));
 app.use('/api/v1', apiRoutes);
 

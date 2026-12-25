@@ -1,0 +1,36 @@
+.visit-picker,.visit-pass,.visit-search { display:flex; align-items:center; gap:12px; }
+.visit-picker { width:100%; justify-content:space-between; padding:15px; border:1px solid var(--line); border-radius:14px; color:var(--ink); background:var(--canvas); text-align:left; }
+.visit-picker strong,.visit-pass h3,#queue-facility,#phc-options strong { overflow-wrap:anywhere; }
+.visit-picker span { color:var(--green); font-weight:700; white-space:nowrap; }
+.visit-pass { padding:18px; margin-bottom:16px; flex-wrap:wrap; gap:20px; }
+.visit-pass :is(h3,p) { margin:4px 0; }
+.visit-pass small { color:var(--green); letter-spacing:.12em; font-weight:700; }
+.visit-pass .text-btn { margin-left:auto; color:var(--red); }
+.visit-qr svg { width:116px; display:block; }
+.visit-search { margin:12px 0; }
+.visit-search input { width:100%; min-width:0; background:var(--canvas); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:13px; }
+#location-modal summary { color:var(--green); cursor:pointer; padding:12px 0; }
+#location-modal .modal__panel { max-height:85dvh; overflow:auto; }
+#phc-options > div { border-bottom:1px solid var(--line); padding:8px 0; }
+#phc-options .phc-option { width:100%; color:var(--ink); background:var(--canvas); }
+#location-modal a,#facility-info a { color:var(--green); font-weight:700; }
+#facility-info small,#phc-options small { display:block; margin:10px 0; }
+#visit-status:empty { display:none; }
+#visit-status,#visit-for,#slot-options { font-size:.9rem; color:var(--muted); }
+#slot-options { display:flex; flex-wrap:wrap; }
+#slot-options button { flex:1 1 26%; }
+#queue-refresh { color:white; background:rgba(255,255,255,.16); }
+#queue-wait { white-space:nowrap; }
+#book-button:disabled { opacity:.6; cursor:default; }
+#triage-result p { white-space:pre-wrap; overflow-wrap:anywhere; }
+#consult-preview video { inset:0; width:100%; height:100%; border:none; z-index:1; }
+#consult-preview .call-controls button { background:var(--green-dark); font-size:12px; width:64px; }
+#consult-preview #end-consultation { background:#aa2238; }
+#sos-modal a,.help-panel a { text-decoration:none; }
+@media (max-width:550px) {
+  .visit-pass { gap:12px; }
+  .visit-pass > div:nth-child(2) { flex:1 1 140px; min-width:0; overflow-wrap:anywhere; }
+  .visit-qr svg { width:94px; }
+  .visit-search { gap:6px; }
+  .visit-search .btn { padding-inline:12px; }
+}

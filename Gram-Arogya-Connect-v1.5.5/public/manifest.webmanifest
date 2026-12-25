@@ -1,1 +1,16 @@
-{"name":"Gram Arogya Connect","short_name":"Gram Arogya","start_url":"/","display":"standalone","background_color":"#f2f6f4","theme_color":"#087968","icons":[{"src":"/images/sunita-tai.webp","sizes":"512x512","type":"image/webp","purpose":"any maskable"}]}
+{
+  "id": "/",
+  "name": "Gram Arogya Connect",
+  "short_name": "Gram Arogya",
+  "description": "Prepare for a clinic visit, track medicines and manage your health records.",
+  "lang": "en-IN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f1",
+  "theme_color": "#0b6b5d",
+  "icons": [
+    { "src": "/css/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/images/gram-arogya-connect-logo.png", "sizes": "363x312", "type": "image/png", "purpose": "any" }
+  ]
+}

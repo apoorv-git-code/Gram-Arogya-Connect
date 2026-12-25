@@ -10,7 +10,7 @@
 
 'use strict';
 
-const { findRawId } = require('../utils/idGuard');
+const { validateProfile } = require('./profileValidator');
 
 function validateProfileBatch(req, res, next) {
   const { deviceId, profiles } = req.body || {};
@@ -35,10 +35,9 @@ function validateProfileBatch(req, res, next) {
     if (!profile.clientRecordId || typeof profile.clientRecordId !== 'string') {
       return res.status(400).json({ success: false, message: `profiles[${i}] is missing a "clientRecordId" (required for offline dedupe).`, data: null });
     }
-    const offendingPath = findRawId(profile);
-    if (offendingPath) {
-      return res.status(400).json({ success: false, message: `profiles[${i}].${offendingPath} looks like a raw, unmasked ID number.`, data: null });
-    }
+    let valid = false;
+    validateProfile({ body: profile }, res, () => { valid = true; });
+    if (!valid) return;
   }
 
   next();

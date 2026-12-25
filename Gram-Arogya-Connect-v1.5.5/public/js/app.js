@@ -25,11 +25,11 @@ const state = {
 
 const viewMeta = {
   home: ['GRAM AROGYA CONNECT', 'Good morning'],
-  triage: ['GUIDED HEALTH CHECK', 'Check your symptoms'],
-  teleconsult: ['VIDEO & AUDIO CARE', 'Teleconsultation'],
+  triage: ['VISIT PREPARATION', 'Visit notes'],
+  teleconsult: ['VIDEO & AUDIO CARE', 'Device preview'],
   appointments: ['VISITS & LIVE QUEUE', 'Appointments'],
   medicines: ['DAILY CARE', 'Medicines'],
-  records: ['ABHA-LINKED', 'Health records'],
+  records: ['PERSONAL', 'Health records'],
   worker: ['FIELD OPERATIONS', 'ASHA workspace']
 };
 
@@ -200,7 +200,7 @@ const symptoms = [
   { id: 'maternal', label: 'Pregnancy concern', icon: '○' }
 ];
 
-const medicines = [];
+
 
 document.addEventListener('DOMContentLoaded', init);
 
@@ -220,8 +220,7 @@ function init() {
   updateProfileUI();
   captureStaticText();
   applyLanguage(preferredLanguage);
-  initRealtimeQueue();
-  fetchQueue();
+  initCare();
   runLoader();
   window.addEventListener('online', updateConnectionState);
   window.addEventListener('offline', updateConnectionState);
@@ -233,29 +232,8 @@ function init() {
 }
 
 function runLoader() {
-  const loader = $('#app-loader');
-  const progress = $('#loader-progress');
-  const message = $('#loader-message');
-  const messages = {
-    en: ['Checking offline health records…', 'Connecting to village care services…', 'Preparing today’s care plan…', 'Everything is ready.'],
-    hi: ['ऑफ़लाइन स्वास्थ्य रिकॉर्ड जाँचे जा रहे हैं…', 'ग्राम स्वास्थ्य सेवाओं से जुड़ रहे हैं…', 'आज की देखभाल योजना तैयार हो रही है…', 'सब कुछ तैयार है।'],
-    mr: ['ऑफलाइन आरोग्य नोंदी तपासत आहोत…', 'ग्राम आरोग्य सेवांशी जोडत आहोत…', 'आजची आरोग्य योजना तयार होत आहे…', 'सर्व काही तयार आहे.']
-  }[state.language];
-  const steps = [[22, messages[0]], [48, messages[1]], [74, messages[2]], [100, messages[3]]];
-  let index = 0;
-  const tick = () => {
-    const [value, text] = steps[index];
-    progress.style.width = `${value}%`;
-    message.textContent = text;
-    index += 1;
-    if (index < steps.length) return setTimeout(tick, 310);
-    setTimeout(() => {
-      loader.classList.add('is-finished');
-      $('#app').setAttribute('aria-hidden', 'false');
-      setTimeout(() => loader.remove(), 650);
-    }, 330);
-  };
-  setTimeout(tick, 180);
+  $('#app-loader')?.remove();
+  $('#app').setAttribute('aria-hidden','false');
 }
 
 function bindNavigation() {
@@ -306,10 +284,11 @@ function updateSidebarTooltips() {
 }
 
 function navigate(view, updateHash = true) {
-  if (!viewMeta[view]) view = 'home';
+  if (!Object.hasOwn(viewMeta,view)) view = 'home';
   if (view === 'worker' && currentUser?.role !== 'asha') view = 'home';
   if (view === 'worker') loadAshaPatients();
-  if (view === 'records') setTimeout(() => ensureDoctorShareQr(true), 0);
+  if (view !== 'teleconsult' && state.mediaStream) endConsultation();
+  if (view === 'home') renderToday();
   $$('.page').forEach(page => page.classList.toggle('is-active', page.dataset.view === view));
   $$('[data-page]').forEach(button => button.classList.toggle('is-active', button.dataset.page === view));
   const [eyebrow, title] = viewMeta[view];
@@ -348,7 +327,6 @@ function bindActions() {
     showToast(translate('Appointments'), translate('Choose a date'));
   });
   $$('.suggestion-chips button').forEach(button => button.addEventListener('click', () => answerAssistant(button.textContent)));
-  $$('.documents-list button').forEach(button => button.addEventListener('click', () => showToast(translate('Document ready'), translate('This demo record is available in your ABHA timeline.'))));
 
 }
 
@@ -363,7 +341,7 @@ function openModal(name) {
 }
 
 function closeOverlay(name) {
-  if (name === 'assistant') $('#assistant-drawer').hidden = true;
+  if (name === 'assistant') { window.speechSynthesis?.cancel(); $('#assistant-drawer').hidden = true; }
   else {
     const modal = $(`#${name}-modal`);
     if (modal) modal.hidden = true;
@@ -397,231 +375,87 @@ function renderSymptoms() {
 
 function assessSymptoms() {
   const result = $('#triage-result');
-  if (!state.selectedSymptoms.size) {
-    showToast(translate('Select a symptom'), translate('Choose at least one symptom before continuing.'), '!');
-    return;
-  }
-  const urgent = ['chest', 'breathing', 'maternal'].some(item => state.selectedSymptoms.has(item));
-  const names = symptoms.filter(item => state.selectedSymptoms.has(item.id)).map(item => translate(item.label).toLowerCase());
-  const resultTitle = urgent
-    ? (state.language === 'hi' ? 'कृपया अभी डॉक्टर से बात करें' : state.language === 'mr' ? 'कृपया आत्ताच डॉक्टरांशी बोला' : 'Please speak to a clinician now')
-    : (state.language === 'hi' ? 'घर पर देखभाल उचित हो सकती है' : state.language === 'mr' ? 'घरी काळजी घेणे योग्य असू शकते' : 'Home care may be appropriate');
-  const resultCopy = urgent
-    ? (state.language === 'hi' ? `आपने ${joinWords(names)} चुना है। इन लक्षणों पर तुरंत चिकित्सकीय ध्यान जरूरी है। लक्षण गंभीर हों तो SOS दबाएँ या 108 पर कॉल करें।` : state.language === 'mr' ? `तुम्ही ${joinWords(names)} निवडले आहे. या लक्षणांसाठी त्वरित वैद्यकीय मदत आवश्यक आहे. लक्षणे गंभीर असल्यास SOS दाबा किंवा 108 वर कॉल करा.` : `You selected ${joinWords(names)}. These symptoms deserve prompt clinical attention. If symptoms are severe, use the SOS button or call 108.`)
-    : (state.language === 'hi' ? `आपने ${joinWords(names)} चुना है। आराम करें, पानी पिएँ और लक्षणों पर नज़र रखें। वे बने रहें या बढ़ें तो PHC अपॉइंटमेंट लें।` : state.language === 'mr' ? `तुम्ही ${joinWords(names)} निवडले आहे. विश्रांती घ्या, पाणी प्या आणि लक्षणांवर लक्ष ठेवा. ती कायम राहिल्यास किंवा वाढल्यास PHC भेट बुक करा.` : `You selected ${joinWords(names)}. Rest, drink fluids, and monitor how you feel. Book a PHC visit if symptoms persist or worsen.`);
-  const resultAction = urgent ? translate('Talk to a doctor') : translate('Book a visit');
-  result.className = `result-card${urgent ? ' is-urgent' : ''}`;
-  result.innerHTML = `
-    <span class="result-icon">${urgent ? '!' : '✓'}</span>
-    <div><h3>${resultTitle}</h3><p>${resultCopy}</p></div>
-    <button class="btn ${urgent ? 'btn--danger' : 'btn--primary'}" data-result-action>${resultAction}</button>`;
+  const summary = symptoms.filter(item => state.selectedSymptoms.has(item.id)).map(item => translate(item.label)).join(', ');
+  const notes = [summary, $('#symptom-details').value.trim()].filter(Boolean).join('\n');
+  if (!notes) return showToast(translate('Select a symptom'),translate('Choose at least one symptom before continuing.'),'!');
+  result.innerHTML = '<span class="result-icon">2</span><div><h3>My notes</h3><p></p><small>Show these notes to your clinician. Nothing has been sent.</small></div><button class="btn btn--primary">Book a visit</button>';
+  $('p', result).textContent = notes;
+  $('button', result).onclick = () => navigate('appointments');
   result.hidden = false;
-  $('[data-result-action]', result).addEventListener('click', () => urgent ? navigate('teleconsult') : navigate('appointments'));
-  result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-function renderDates() {
-  const formatter = new Intl.DateTimeFormat(languageConfig[state.language].locale, { weekday: 'short', day: 'numeric', month: 'short' });
-  const dates = Array.from({ length: 4 }, (_, offset) => {
-    const date = new Date();
-    date.setDate(date.getDate() + offset);
-    const parts = formatter.format(date).split(' ');
-    return { value: date.toISOString().slice(0, 10), day: offset === 0 ? translate('Today') : parts[0], date: parts.slice(1).join(' ') };
-  });
-  $('#date-options').innerHTML = dates.map((date, index) => `<button type="button" class="option-button${index === state.selectedDate ? ' is-selected' : ''}" data-date-index="${index}" data-date-value="${date.value}">${date.day}<small>${date.date}</small></button>`).join('');
-  $$('[data-date-index]').forEach(button => button.addEventListener('click', () => {
-    state.selectedDate = Number(button.dataset.dateIndex);
-    $$('[data-date-index]').forEach(item => item.classList.toggle('is-selected', item === button));
-  }));
-  const today = new Date();
-  $('#today-date').textContent = today.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }).toUpperCase();
-}
-
-function renderSlots() {
-  const slots = ['9:00 AM', '11:30 AM', '2:00 PM', '3:30 PM', '5:00 PM', '6:30 PM'];
-  $('#slot-options').innerHTML = slots.map(slot => `<button type="button" class="option-button${slot === state.selectedSlot ? ' is-selected' : ''}" data-slot="${slot}">${slot}</button>`).join('');
-  $$('[data-slot]').forEach(button => button.addEventListener('click', () => {
-    state.selectedSlot = button.dataset.slot;
-    $$('[data-slot]').forEach(item => item.classList.toggle('is-selected', item === button));
-  }));
-}
-
-async function bookAppointment() {
-  const button = $('#book-button');
-  const facility = $('#facility-select').value;
-  if (!facility) { showToast('Choose a PHC','Use Find PHC above before booking.','!'); return; }
-  button.disabled = true; button.textContent = translate('Confirming…');
-  try {
-    const response = await fetch('/api/v1/appointments', {method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({facility,slot:state.selectedSlot})});
-    const payload = await response.json(); if (!response.ok) throw new Error(payload.message || 'Booking failed');
-    const booking=payload.data, confirmation=$('#booking-confirmation'); confirmation.hidden=false;
-    confirmation.innerHTML=`<strong>Visit confirmed · Token ${escapeHTML(booking.tokenNumber)}</strong><br>${escapeHTML(state.selectedSlot)} at ${escapeHTML(facility)}`;
-    showToast('Appointment confirmed',`Your token is ${booking.tokenNumber}.`); await fetchQueue();
-  } catch (error) { showToast('Booking not saved',error.message || 'Please try again when connected.','!'); }
-  finally { button.disabled=false; button.innerHTML=`${translate('Confirm appointment')} <span>→</span>`; }
-}
-
-function initRealtimeQueue() {
-  if (typeof window.io !== 'function') return;
-  try {
-    state.socket = window.io({ reconnectionAttempts: 3, timeout: 4000 });
-    state.socket.on('queue:update', applyQueue);
-    state.socket.on('connect', updateConnectionState);
-    state.socket.on('disconnect', updateConnectionState);
-  } catch (error) {
-    console.info('[queue] Offline fallback active.');
-  }
-}
-
-async function fetchQueue() {
-  try {
-    const facility=$('#facility-select')?.value||''; const response = await fetch(`/api/v1/queue?facility=${encodeURIComponent(facility)}`,{credentials:'same-origin'});
-    if (!response.ok) return;
-    const payload = await response.json();
-    applyQueue(payload.data);
-  } catch (error) {
-    console.info('[queue] Using local queue snapshot.');
-  }
-}
-
-function applyQueue(queue) {
-  if (!queue) return;
-  if (queue.facility) $('#queue-facility').textContent = queue.facility;
-  $('#now-serving').textContent = queue.nowServing || '—';
-  if (Number.isFinite(queue.totalInQueue)) $('#queue-count').textContent = queue.totalInQueue;
-  $('#queue-wait').textContent = Number.isFinite(queue.estimatedWaitMins) ? `${queue.estimatedWaitMins} min` : '—';
+  result.scrollIntoView({block:'nearest'});
 }
 
 function selectConsultMode(mode) {
-  state.consultMode = mode === 'audio' ? 'audio' : 'video';
-  $$('[data-consult-mode]').forEach(button => button.classList.toggle('is-selected', button.dataset.consultMode === state.consultMode));
+  state.consultMode = mode;
+  $$('[data-consult-mode]').forEach(button => button.classList.toggle('is-selected',button.dataset.consultMode === mode));
 }
 
-async function runDeviceCheck() {
-  const networkText = navigator.onLine
-    ? (state.language === 'hi' ? 'कनेक्शन अच्छा है' : state.language === 'mr' ? 'कनेक्शन चांगले आहे' : 'Connection looks good')
-    : (state.language === 'hi' ? 'कम नेटवर्क—ऑडियो कॉल बेहतर रहेगा' : state.language === 'mr' ? 'कमी नेटवर्क—ऑडिओ कॉल अधिक योग्य' : 'Low connection—audio may work better');
-  $('#network-check').textContent = networkText;
-  showToast(translate('Device check'), networkText);
-}
-
-async function startConsultation() {
-  const button = $('#start-consultation');
-  const status = $('#consult-room-status');
-  button.disabled = true;
-  button.textContent = state.language === 'hi' ? 'सुरक्षित रूप से जोड़ा जा रहा है…' : state.language === 'mr' ? 'सुरक्षितपणे जोडत आहे…' : 'Connecting securely…';
-  status.innerHTML = `<i></i> ${button.textContent}`;
-
-  let mediaGranted = false;
-  try {
-    if (navigator.mediaDevices?.getUserMedia) {
-      state.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: state.consultMode === 'video' });
-      mediaGranted = true;
-      const video = $('#local-video');
-      video.srcObject = state.mediaStream;
-      video.hidden = state.consultMode !== 'video';
-      $('#microphone-check').textContent = state.language === 'hi' ? 'माइक्रोफोन तैयार है' : state.language === 'mr' ? 'मायक्रोफोन तयार आहे' : 'Microphone is ready';
-      $('#camera-check').textContent = state.consultMode === 'video'
-        ? (state.language === 'hi' ? 'कैमरा तैयार है' : state.language === 'mr' ? 'कॅमेरा तयार आहे' : 'Camera is ready')
-        : translate('Audio only');
-      $$('#microphone-check, #camera-check').forEach(item => {
-        const indicator = item.closest('.device-row').querySelector('.check-state');
-        indicator.textContent = '✓';
-        indicator.classList.remove('check-state--idle');
-      });
-    }
-  } catch (error) {
-    $('#microphone-check').textContent = state.language === 'hi' ? 'अनुमति नहीं मिली—डेमो जारी है' : state.language === 'mr' ? 'परवानगी मिळाली नाही—डेमो सुरू आहे' : 'Permission unavailable—demo continues';
+function runDeviceCheck() {
+  $('#network-check').textContent = navigator.onLine ? 'Online' : 'Offline';
+  for (const [type,id] of [['audio','microphone'],['video','camera']]) {
+    const track = state.mediaStream?.getTracks().find(t => t.kind===type && t.readyState==='live');
+    $('#' + id + '-check').textContent = track?.enabled ? 'On' : 'Off';
   }
-
-  setTimeout(() => {
-    status.innerHTML = `<i></i> ${state.language === 'hi' ? 'डॉक्टर से जुड़े' : state.language === 'mr' ? 'डॉक्टरांशी जोडले' : 'Connected with doctor'}`;
-    $('#call-controls').hidden = false;
-    $('#consult-timer').hidden = false;
-    button.hidden = true;
-    $$('.mode-switch button').forEach(item => item.disabled = true);
-    state.callSeconds = 0;
-    updateCallTimer();
-    state.callTimer = setInterval(updateCallTimer, 1000);
-    showToast(
-      state.language === 'hi' ? 'परामर्श शुरू हुआ' : state.language === 'mr' ? 'सल्ला सुरू झाला' : 'Consultation started',
-      mediaGranted ? (state.language === 'hi' ? 'डॉक्टर से सुरक्षित कनेक्शन सक्रिय है।' : state.language === 'mr' ? 'डॉक्टरांशी सुरक्षित कनेक्शन सक्रिय आहे.' : 'Your secure doctor connection is active.') : (state.language === 'hi' ? 'डेमो मोड सक्रिय है।' : state.language === 'mr' ? 'डेमो मोड सक्रिय आहे.' : 'Demo mode is active.')
-    );
-  }, 700);
 }
 
-function updateCallTimer() {
-  const minutes = String(Math.floor(state.callSeconds / 60)).padStart(2, '0');
-  const seconds = String(state.callSeconds % 60).padStart(2, '0');
-  $('#consult-timer').textContent = `${minutes}:${seconds}`;
-  state.callSeconds += 1;
+let previewId = 0;
+async function startConsultation() {
+  const id = ++previewId;
+  const video = state.consultMode === 'video';
+  $('#start-consultation').disabled = true;
+  $$('[data-consult-mode]').forEach(button => button.disabled = true);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true,video});
+    if (id !== previewId) return stream.getTracks().forEach(t => t.stop());
+    state.mediaStream = stream;
+    stream.getTracks().forEach(t => t.onended = endConsultation);
+    $('#local-video').srcObject = stream;
+    $('#local-video').hidden = !video;
+    $('#doctor-placeholder').hidden = video;
+    $('#toggle-camera').hidden = !video;
+    $('#call-controls').hidden = false;
+    $('#start-consultation').hidden = true;
+    $('#consult-room-status').textContent = 'Preview only';
+    runDeviceCheck();
+  } catch {
+    if (id !== previewId) return;
+    endConsultation();
+    $('#consult-room-status').textContent = 'Device unavailable. Check browser permissions.';
+  }
 }
 
 function toggleMicrophone() {
   const track = state.mediaStream?.getAudioTracks()[0];
-  const button = $('#toggle-mic');
-  if (track) track.enabled = !track.enabled;
-  button.classList.toggle('is-off');
-  $('small', button).textContent = button.classList.contains('is-off')
-    ? (state.language === 'hi' ? 'अनम्यूट' : state.language === 'mr' ? 'अनम्यूट' : 'Unmute')
-    : translate('Mute');
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $('#toggle-mic').textContent = track.enabled ? 'Mute' : 'Unmute';
+  runDeviceCheck();
 }
 
 function toggleCamera() {
   const track = state.mediaStream?.getVideoTracks()[0];
-  const button = $('#toggle-camera');
-  if (track) track.enabled = !track.enabled;
-  button.classList.toggle('is-off');
-  $('#local-video').hidden = button.classList.contains('is-off') || !track;
-  $('small', button).textContent = button.classList.contains('is-off')
-    ? (state.language === 'hi' ? 'कैमरा चालू' : state.language === 'mr' ? 'कॅमेरा सुरू' : 'Camera on')
-    : translate('Camera');
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $('#toggle-camera').textContent = track.enabled ? 'Hide' : 'Show';
+  runDeviceCheck();
 }
 
 function endConsultation() {
-  clearInterval(state.callTimer);
-  state.callTimer = null;
+  previewId++;
   state.mediaStream?.getTracks().forEach(track => track.stop());
   state.mediaStream = null;
-  const video = $('#local-video');
-  video.srcObject = null;
-  video.hidden = true;
-  $('#call-controls').hidden = true;
-  $('#consult-timer').hidden = true;
-  $('#consult-room-status').innerHTML = `<i></i> ${translate('Ready to connect')}`;
-  const button = $('#start-consultation');
-  button.hidden = false;
-  button.disabled = false;
-  button.innerHTML = `${translate('Start consultation')} <span>→</span>`;
-  $$('.mode-switch button').forEach(item => item.disabled = false);
-  $('#toggle-mic').classList.remove('is-off');
-  $('#toggle-camera').classList.remove('is-off');
-  showToast(state.language === 'hi' ? 'परामर्श समाप्त' : state.language === 'mr' ? 'सल्ला समाप्त' : 'Consultation ended', state.language === 'hi' ? 'सारांश आपके स्वास्थ्य रिकॉर्ड में जोड़ा गया।' : state.language === 'mr' ? 'सारांश तुमच्या आरोग्य नोंदीत जोडला.' : 'A summary was added to your health records.');
-}
-
-function renderMedicines() {
-  $('#medicine-list').innerHTML = medicines.map(item => `
-    <div class="medicine-row">
-      <div class="medicine-time"><strong>${item.time}</strong><small>${translate(item.phase)}</small></div>
-      <span class="medicine-pill">◒</span>
-      <div class="medicine-info"><strong>${item.name}</strong><small>${translate(item.note)}</small></div>
-      <button class="dose-button${state.doses[item.id] ? ' is-taken' : ''}" data-dose="${item.id}">${translate(state.doses[item.id] ? '✓ Taken' : 'Mark taken')}</button>
-    </div>`).join('');
-  $$('[data-dose]').forEach(button => button.addEventListener('click', () => {
-    const id = button.dataset.dose;
-    state.doses[id] = !state.doses[id];
-    saveJSON('gac-doses', state.doses);
-    renderMedicines();
-    showToast(translate(state.doses[id] ? 'Dose recorded' : 'Dose marked incomplete'), medicines.find(item => item.id === id).name);
-  }));
-  const complete = Object.values(state.doses).filter(Boolean).length;
-  const percent = medicines.length ? Math.round((complete / medicines.length) * 100) : 0;
-  $('#dose-summary').textContent = medicines.length ? (state.language === 'hi' ? `${medicines.length} में से ${complete} लिया` : state.language === 'mr' ? `${medicines.length} पैकी ${complete} घेतले` : `${complete} of ${medicines.length} taken`) : 'No medicines added';
-  $('#adherence-value').textContent = `${percent}%`;
-  $('.adherence-ring').style.background = `conic-gradient(var(--green) 0 ${percent}%, #dce7e3 ${percent}% 100%)`;
+  $('#local-video').srcObject = null;
+  $('#local-video').hidden = $('#call-controls').hidden = true;
+  $('#doctor-placeholder').hidden = $('#start-consultation').hidden = $('#start-consultation').disabled = false;
+  $('#toggle-camera').textContent = 'Hide';
+  $('#toggle-mic').textContent = 'Mute';
+  $('#consult-room-status').textContent = 'Preview off';
+  $$('[data-consult-mode]').forEach(button => button.disabled = false);
+  runDeviceCheck();
 }
 
 function populateProfileForm() {
+  $('#profile-name').readOnly = Boolean(activeDependentName());
   $('#profile-name').value = state.profile.name;
   $('#profile-age').value = state.profile.age || '';
   $('#profile-blood').value = state.profile.bloodGroup || '';
@@ -641,21 +475,30 @@ async function saveProfile(event) {
     conditions: $('#profile-conditions').value.trim(),
     allergies: $('#profile-allergies').value.trim()
   };
-  saveUserProfileCache();
   updateProfileUI();
   closeOverlay('profile');
+  if (activeDependentName()) {
+    household.people[household.active].profile = state.profile;
+    await saveHousehold();
+    return;
+  }
+  const split = value => value.split(',').map(x => x.trim()).filter(Boolean);
+  const {name, age, bloodGroup, village, primaryHealthCenter, conditions, allergies} = state.profile;
+  const body = {name, age:age ?? undefined, bloodGroup, village, primaryHealthCenter,
+    chronicConditions:split(conditions), allergies:split(allergies)};
   try {
-    const response = await fetch('/api/v1/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.profile) });
-    if (!response.ok) throw new Error('Profile sync failed');
-    showToast(translate('Profile updated'), translate('Your changes were securely synced.'));
-  } catch (error) {
-    showToast(translate('Saved on this device'), translate('Changes will sync when you are connected.'));
+    const response = await fetch('/api/v1/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error('Profile sync failed');
+    showToast(translate('Profile updated'), name);
+  } catch {
+    showToast(translate('Profile not synced'), translate('Open profile and save again online.'), '!');
   }
 }
 
 async function ensureDoctorShareQr(force = false) {
   const box = $('#abha-share-qr');
-  if (!box || !currentUser || currentUser.role !== 'patient') return;
+  if (!box || activeDependentName() || !currentUser || currentUser.role !== 'patient') return;
   if (!force && box.dataset.loaded === 'true') return;
   if (box.dataset.loading === 'true') return;
   box.dataset.loading = 'true';
@@ -673,12 +516,12 @@ async function ensureDoctorShareQr(force = false) {
       throw new Error(payload.message || 'QR unavailable');
     }
     box.dataset.loaded = 'true';
-    box.innerHTML = `${payload.data.qrSvg}<small>Scan by doctor</small><a class="qr-test-link" href="${payload.data.shareUrl}" target="_blank" rel="noopener">Test QR link</a>`;
+    box.innerHTML = `${payload.data.qrSvg}<small>Scan by doctor</small><a class="qr-test-link" href="${payload.data.shareUrl}" target="_blank" rel="noopener">Open shared record</a>`;
     box.title = `Scan to view the latest shared record. Link expires ${new Date(payload.data.expiresAt).toLocaleDateString()}.`;
   } catch (error) {
     box.classList.add('is-error');
     box.dataset.loaded = 'false';
-    box.innerHTML = `<span class="qr-loading">QR unavailable</span><small>${String(error.message || 'Try again online')}</small><button class="qr-retry" type="button">Retry</button>`;
+    box.innerHTML = `<span class="qr-loading">QR unavailable</span><small>${escapeHTML(error.message || 'Try again online')}</small><button class="qr-retry" type="button">Retry</button>`;
     const retry = box.querySelector('.qr-retry');
     if (retry) retry.addEventListener('click', () => ensureDoctorShareQr(true));
   } finally {
@@ -689,77 +532,22 @@ async function ensureDoctorShareQr(force = false) {
 function updateProfileUI() {
   $$('[data-user-name]').forEach(item => item.textContent = state.profile.name);
   const initials = String(state.profile.name || currentUser?.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  $$('.avatar').forEach(item => item.textContent = initials || 'U');
+  $$('.sidebar .avatar, .avatar-button .avatar, .abha-card .avatar').forEach(item => item.textContent = initials || 'U');
   $('#record-conditions').textContent = translate(state.profile.conditions || 'None recorded');
   $('#record-allergies').textContent = translate(state.profile.allergies || 'None recorded');
-  $('#record-blood').textContent = state.profile.bloodGroup || 'None recorded';
+  $('#record-blood').textContent = state.profile.bloodGroup || translate('None recorded');
+  renderToday();
   const homeActive = $('[data-view="home"]').classList.contains('is-active');
+  if (currentUser?.role === 'patient') $('#who').textContent = tr('Care for','देखभाल','काळजी') + ' · ' + state.profile.name + ' ⌄';
   if (homeActive) $('#view-title').textContent = `${greeting()}, ${firstName(state.profile.name)}`;
 }
 
-async function dispatchSOS() {
-  const button = $('#dispatch-sos');
-  button.disabled = true;
-  button.textContent = translate('Sending alert…');
-  const locationData = await getCurrentLocation();
-  let statusText = 'The nearest response team has been notified.';
-  try {
-    const response = await fetch('/api/v1/sos', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ patientName: state.profile.name, location: locationData, emergencyType: 'Medical emergency' })
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.message || 'Dispatch failed');
-    statusText = `${payload.data.assignedVehicle.vehicleId} is on the way. Estimated arrival: ${payload.data.etaMins} minutes.`;
-  } catch (error) {
-    statusText = 'Your alert is saved. Please call 108 immediately if the network is unavailable.';
-  }
-  $('#sos-status-text').textContent = statusText;
-  $('#sos-ready').hidden = true;
+function dispatchSOS() {
+  // The link opens the phone dialler. A click does not confirm a call.
   $('#sos-sent').hidden = false;
-  button.disabled = false;
-  button.textContent = translate('Send emergency alert');
 }
 
-function getCurrentLocation() {
-  return new Promise(resolve => {
-    const fallback = { lat: 18.5158, lng: 73.1822, address: state.profile.village || 'Vadgaon, Raigad' };
-    if (!navigator.geolocation) return resolve(fallback);
-    navigator.geolocation.getCurrentPosition(
-      position => resolve({ lat: position.coords.latitude, lng: position.coords.longitude, address: state.profile.village }),
-      () => resolve(fallback),
-      { enableHighAccuracy: false, timeout: 3500, maximumAge: 300000 }
-    );
-  });
-}
-
-async function syncOfflineRecords() {
-  const button = $('#sync-button');
-  const icon = $('#sync-icon');
-  button.disabled = true;
-  if (icon) icon.style.animation = 'loaderPulse .7s linear infinite';
-  const records = [
-    
-    { patientName: 'Fatima Momin', visitDate: new Date().toISOString(), type: 'Infant vaccination' }
-  ];
-  try {
-    const response = await fetch('/api/v1/sync/asha', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: 'asha-vadgaon-01', records }) });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.message || 'Sync failed');
-    $('#offline-count').textContent = '0';
-    button.innerHTML = `<span id="sync-icon">✓</span> ${translate('Records synced')}`;
-    const syncMessage = state.language === 'hi' ? `${payload.data.recordsProcessed} रिकॉर्ड PHC तक पहुँचे।` : state.language === 'mr' ? `${payload.data.recordsProcessed} नोंदी PHC पर्यंत पोहोचल्या.` : `${payload.data.recordsProcessed} records reached the PHC.`;
-    showToast(translate('Sync complete'), syncMessage);
-  } catch (error) {
-    showToast(translate('Still saved offline'), translate('We’ll retry when the connection improves.'), '!');
-    button.innerHTML = `<span id="sync-icon">↻</span> ${translate('Retry sync')}`;
-  } finally {
-    button.disabled = false;
-    const currentIcon = $('#sync-icon');
-    if (currentIcon) currentIcon.style.animation = '';
-  }
-}
+async function syncOfflineRecords() { return WorkerRounds.sync(); }
 
 function sendChat(event) {
   event.preventDefault();
@@ -769,36 +557,6 @@ function sendChat(event) {
   appendChat(message, 'user');
   input.value = '';
   setTimeout(() => answerAssistant(message), 350);
-}
-
-function answerAssistant(message) {
-  const lower = message.toLowerCase();
-  const answers = {
-    en: {
-      general: 'I can help you check symptoms, book a PHC visit, track medicines, or understand your health records.',
-      bp: 'I do not have a recorded blood-pressure reading for you here. If you enter or receive a BP reading from your care team, I can help explain what the numbers mean.',
-      booking: 'I’ll take you to appointments. Choose a facility, date, and time, then confirm your live token.',
-      medicine: 'No medicines are currently prescribed. Medicines will appear here only after a consultation and prescription from your care team.'
-    },
-    hi: {
-      general: 'मैं लक्षण जाँचने, PHC अपॉइंटमेंट लेने, दवाइयाँ ट्रैक करने या स्वास्थ्य रिकॉर्ड समझने में मदद कर सकती हूँ।',
-      bp: 'यहाँ आपका कोई रक्तचाप रिकॉर्ड नहीं है। देखभाल टीम से मिली या दर्ज की गई रीडिंग के बारे में मैं समझाने में मदद कर सकती हूँ।',
-      booking: 'मैं आपको अपॉइंटमेंट पेज पर ले चलती हूँ। केंद्र, तारीख और समय चुनकर लाइव टोकन पक्का करें।',
-      medicine: 'अभी कोई दवा निर्धारित नहीं है। परामर्श और देखभाल टीम के पर्चे के बाद ही दवाइयाँ यहाँ दिखाई देंगी।'
-    },
-    mr: {
-      general: 'मी लक्षणे तपासणे, PHC भेट बुक करणे, औषधे नोंदवणे किंवा आरोग्य नोंदी समजून घेण्यात मदत करू शकते.',
-      bp: 'इथे तुमची रक्तदाबाची नोंद उपलब्ध नाही. काळजी पथकाकडून मिळालेली किंवा नोंदवलेली रीडिंग समजावून सांगण्यास मी मदत करू शकते.',
-      booking: 'मी तुम्हाला भेटीच्या पृष्ठावर नेते. केंद्र, तारीख आणि वेळ निवडून लाईव्ह टोकन निश्चित करा.',
-      medicine: 'सध्या कोणतीही औषधे निर्धारित केलेली नाहीत. सल्लामसलत आणि आरोग्य टीमच्या प्रिस्क्रिप्शननंतरच औषधे येथे दिसतील.'
-    }
-  };
-  let answer = answers[state.language].general;
-  if (/bp|pressure|रक्तदाब/.test(lower)) answer = answers[state.language].bp;
-  else if (/book|visit|appointment|भेट/.test(lower)) answer = answers[state.language].booking;
-  else if (/medicine|dose|दवा|औषध/.test(lower)) answer = answers[state.language].medicine;
-  appendChat(answer, 'guide');
-  if (/book|visit|appointment|भेट/.test(lower)) setTimeout(() => navigate('appointments'), 650);
 }
 
 function appendChat(message, role) {
@@ -811,7 +569,7 @@ function appendChat(message, role) {
 }
 
 function captureStaticText() {
-  const roots = [$('#app-loader'), $('#app'), $('#profile-modal'), $('#sos-modal'), $('#location-modal'), $('#assistant-drawer'), $('#toast')].filter(Boolean);
+  const roots = [$('#auth-screen'), $('#app-loader'), $('#app'), $('#profile-modal'), $('#sos-modal'), $('#location-modal'), $('#assistant-drawer'), $('#toast')].filter(Boolean);
   staticTextNodes = [];
   roots.forEach(root => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -836,6 +594,7 @@ function applyLanguage(language) {
   state.language = languageConfig[language] ? language : 'en';
   localStorage.setItem('gac-language', state.language);
   $('#language-select').value = state.language;
+  $('#auth-language').value = state.language;
   document.documentElement.lang = state.language;
   staticTextNodes.forEach(item => {
     if (item.node.isConnected) item.node.nodeValue = `${item.before}${translate(item.original)}${item.after}`;
@@ -845,6 +604,8 @@ function applyLanguage(language) {
   renderSymptoms();
   renderDates();
   renderMedicines();
+  refreshLabels();
+  if (currentUser) { applyUserLocation(); fetchQueue(); }
   updateConnectionState();
   updateProfileUI();
   updateSidebarTooltips();
@@ -886,25 +647,19 @@ function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(v
 const phcDirectory = []; // No demo facilities: nearby PHCs come from the live facility lookup.
 let authMode = 'login';
 let currentUser = null;
-function userCacheKey(){ return currentUser?.patientId ? `gac-profile:${currentUser.patientId}` : null; }
-function loadUserProfileCache(){ const key=userCacheKey(); state.profile=key?loadJSON(key, {...defaultProfile,name:currentUser?.name||''}):{...defaultProfile}; }
-function saveUserProfileCache(){ const key=userCacheKey(); if(key) saveJSON(key,state.profile); }
+function saveUserProfileCache() { renderToday(); }
 
+function applyRoleUI() {
+  const worker = currentUser?.role === 'asha';
+  document.body.classList.toggle('is-asha', worker);
+  $$('.asha-only').forEach(el => el.hidden = !worker);
+  WorkerRounds.reset();
+  if (!worker && location.hash === '#worker') navigate('home');
+}
 
-function applyRoleUI(){
-  const isAsha=currentUser?.role==='asha';
-  $$('.asha-only').forEach(el=>el.hidden=!isAsha);
-  if(!isAsha && location.hash==='#worker') navigate('home');
+async function loadAshaPatients() {
+  if (currentUser?.role === 'asha') return WorkerRounds.load(currentUser, state.language);
 }
-async function loadAshaPatients(){
-  if(currentUser?.role!=='asha') return;
-  const list=$('#asha-patient-list'); if(!list)return; list.innerHTML='<div class="empty-state">Loading patients…</div>';
-  try{const r=await fetch('/api/v1/asha/patients',{credentials:'same-origin'});const p=await r.json();if(!r.ok)throw new Error(p.message||'Could not load patients'); const rows=p.data||[];
-    list.innerHTML=rows.length?rows.map(x=>`<button type="button" class="visit-row asha-patient-button" data-asha-patient="${escapeHTML(x.patientId)}"><span class="avatar">${escapeHTML((x.name||'P').split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase())}</span><div><strong>${escapeHTML(x.name)}</strong><small>${escapeHTML(x.village||'Village not added')}</small></div><span>${escapeHTML(x.primaryHealthCenter||'PHC not selected')}</span><span>Open →</span></button>`).join(''):'<div class="empty-state">No patient accounts yet.</div>';
-    $$('[data-asha-patient]',list).forEach(b=>b.addEventListener('click',()=>showAshaPatient(rows.find(x=>x.patientId===b.dataset.ashaPatient))));
-  }catch(e){list.innerHTML=`<div class="empty-state">${escapeHTML(e.message)}</div>`;}
-}
-function showAshaPatient(x){if(!x)return;const box=$('#asha-patient-record');box.hidden=false;box.innerHTML=`<div class="panel__header"><div><p>PATIENT RECORD</p><h3>${escapeHTML(x.name)}</h3></div></div><div class="asha-record-grid"><div><small>Patient ID</small><strong>${escapeHTML(x.patientId)}</strong></div><div><small>Age</small><strong>${escapeHTML(x.age||'Not added')}</strong></div><div><small>Blood group</small><strong>${escapeHTML(x.bloodGroup||'Not added')}</strong></div><div><small>Village</small><strong>${escapeHTML(x.village||'Not added')}</strong></div><div><small>Conditions</small><strong>${escapeHTML((x.conditions||[]).join(', ')||'None recorded')}</strong></div><div><small>Allergies</small><strong>${escapeHTML((x.allergies||[]).join(', ')||'None recorded')}</strong></div><div><small>PHC</small><strong>${escapeHTML(x.primaryHealthCenter||'Not selected')}</strong></div></div>`;box.scrollIntoView({behavior:'smooth',block:'start'});}
 
 async function initAccount() {
   bindAccountUI();
@@ -917,12 +672,17 @@ async function initAccount() {
 }
 function bindAccountUI(){
   $('#auth-form')?.addEventListener('submit', submitAuth);
-  $('#auth-switch')?.addEventListener('click',()=>{authMode=authMode==='login'?'register':'login'; const reg=authMode==='register'; $('#auth-name-field').hidden=!reg; $('#auth-role-field').hidden=!reg; $('#auth-title').textContent=reg?'Create your account':'Welcome back'; $('#auth-subtitle').textContent=reg?'Your health information will be linked to this account.':'Log in to continue to Gram Arogya Connect.'; $('#auth-submit').textContent=reg?'Create account':'Log in'; $('#auth-switch').textContent=reg?'Already have an account? Log in':'New user? Create account'; $('#auth-password').autocomplete=reg?'new-password':'current-password'; $('#auth-error').textContent='';});
+  $('#auth-switch').addEventListener('click', () => {
+    authMode = authMode === 'login' ? 'register' : 'login';
+    $('#auth-error').textContent = '';
+    refreshLabels();
+  });
+  $('#auth-language').addEventListener('change', e => applyLanguage(e.target.value));
   $('#location-button')?.addEventListener('click',()=>openModal('location'));
   $('#detect-location')?.addEventListener('click',detectAndSuggestPhc);
 }
-function showAuth(){ $('#auth-screen').hidden=false; document.body.style.overflow='hidden'; }
-function hideAuth(){ $('#auth-screen').hidden=true; document.body.style.overflow=''; }
+function showAuth(){ $('#app').hidden=true; $('#auth-screen').hidden=false; document.body.style.overflow='hidden'; }
+function hideAuth(){ $('#app').hidden=false; $('#auth-screen').hidden=true; document.body.style.overflow=''; }
 async function submitAuth(event){
   event.preventDefault(); const button=$('#auth-submit'); const error=$('#auth-error'); error.textContent=''; button.disabled=true;
   const body={loginId:$('#auth-login').value.trim(),password:$('#auth-password').value,remember:$('#auth-remember').checked};
@@ -935,19 +695,25 @@ async function submitAuth(event){
     if(mode==='register'){
       // Registration creates the account, but app access still requires a deliberate login.
       await fetch('/api/v1/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
-      currentUser=null; authMode='login'; $('#auth-name-field').hidden=true; $('#auth-role-field').hidden=true; $('#auth-title').textContent='Account created';
-      $('#auth-subtitle').textContent='Log in with the account you just created to enter Gram Arogya Connect.'; $('#auth-submit').textContent='Log in';
-      $('#auth-switch').textContent='New user? Create account'; $('#auth-password').value=''; $('#auth-password').autocomplete='current-password';
-      error.textContent='Account saved. Please log in to continue.'; return;
+      currentUser=null; authMode='login'; refreshLabels(); $('#auth-password').value='';
+      error.textContent=translate('Account saved. Please log in to continue.'); return;
     }
-    currentUser=payload.data; loadUserProfileCache(); applyRoleUI(); hideAuth(); await loadServerProfile(); applyUserLocation(); if(currentUser?.role==='asha') await loadAshaPatients(); await fetchQueue();
-  } catch(e){error.textContent=e.message;} finally{button.disabled=false;}
+    currentUser = payload.data;
+    sessionStorage.removeItem('gac-logout-pending');
+    $('#auth-password').value = '';
+    state.profile = {...defaultProfile, name:currentUser.name};
+    applyRoleUI();
+    await loadServerProfile();
+    await unlockHousehold(body.password);
+    applyUserLocation();
+    updateProfileUI();
+    hideAuth();
+    navigate(currentUser.role === 'asha' ? 'worker' : 'home');
+    if (!lowData()) initRealtimeQueue();
+    await fetchQueue();
+  } catch(e){error.textContent=translate(e.message);} finally{button.disabled=false;}
 }
-async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{credentials:'same-origin'});if(!r.ok)return;const p=await r.json();if(p.data){state.profile={...state.profile,...p.data,conditions:Array.isArray(p.data.chronicConditions)?p.data.chronicConditions.join(', '):(p.data.conditions||state.profile.conditions),allergies:Array.isArray(p.data.allergies)?p.data.allergies.join(', '):(p.data.allergies||state.profile.allergies)};saveUserProfileCache();updateProfileUI();await ensureDoctorShareQr();}}catch{}}
-function distanceKm(a,b){const R=6371,toRad=x=>x*Math.PI/180,dLat=toRad(b.lat-a.lat),dLng=toRad(b.lng-a.lng);const q=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(q));}
-function detectPreciseLocation(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('Location is not supported on this device.'));navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy}),()=>reject(new Error('Location permission was not granted. You can still choose a PHC manually.')),{enableHighAccuracy:true,timeout:10000,maximumAge:120000});});}
-async function detectAndSuggestPhc(){const status=$('#location-status'),button=$('#detect-location');button.disabled=true;status.textContent='Detecting your location…';try{const loc=await detectPreciseLocation();let choices=[];try{const r=await fetch(`/api/v1/facilities/nearby?lat=${encodeURIComponent(loc.lat)}&lng=${encodeURIComponent(loc.lng)}`,{credentials:'same-origin'});const payload=await r.json();if(r.ok)choices=payload.data||[];}catch{} if(!choices.length){status.textContent='Location found, but no nearby PHC results are available right now. Please try again when connected.';renderPhcs([],loc);return;} status.textContent=`Location found (about ${Math.round(loc.accuracy||0)} m accuracy). Choose a suggested facility:`;renderPhcs(choices,loc);}catch(e){status.textContent=e.message;renderPhcs([],null);}finally{button.disabled=false;}}
-function renderPhcs(list,loc){const box=$('#phc-options');box.innerHTML=list.map((p,i)=>`<button class="phc-option" type="button" data-phc="${p.id}"><strong>${i===0&&loc?'Nearest suggestion · ':''}${escapeHTML(p.name)}</strong><small>${p.distanceKm==null?'Select facility':`${p.distanceKm.toFixed(1)} km away`}</small></button>`).join('');$$('[data-phc]',box).forEach(btn=>btn.addEventListener('click',()=>selectPhc(list.find(p=>p.id===btn.dataset.phc),loc)));}
-async function selectPhc(phc,loc){if(!phc)return;try{{await fetch('/api/v1/auth/location',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({...loc,selectedPhc:phc})});}currentUser={...(currentUser||{}),location:loc,selectedPhc:phc};state.profile.primaryHealthCenter=phc.name;saveUserProfileCache();$('#facility-select').value=phc.name;if(!$('#facility-select').value){const o=document.createElement('option');o.textContent=phc.name;$('#facility-select').prepend(o);$('#facility-select').value=phc.name;}applyUserLocation();closeOverlay('location');showToast('PHC selected',phc.name);}catch{showToast('Could not save PHC','Please try again when connected.','!');}}
-function applyUserLocation(){const p=currentUser?.selectedPhc;if(p){$('#location-label').textContent=p.name.replace(/^PHC\s*/,'').slice(0,20);$('#location-button').title=`Selected: ${p.name}`;}}
+async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{credentials:'same-origin'});if(!r.ok)return;const p=await r.json();if(p.data){state.profile={...state.profile,...p.data,conditions:Array.isArray(p.data.chronicConditions)?p.data.chronicConditions.join(', '):(p.data.conditions||state.profile.conditions),allergies:Array.isArray(p.data.allergies)?p.data.allergies.join(', '):(p.data.allergies||state.profile.allergies)};updateProfileUI();}}catch{}}
+function detectAndSuggestPhc() { return searchFacilities(); }
+function applyUserLocation() { updateVisitFacility(currentUser?.selectedPhc); }
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

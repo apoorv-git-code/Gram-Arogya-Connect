@@ -1,0 +1,382 @@
+'use strict';
+
+const tr = (en, hi, mr) => ({hi,mr}[state.language] || translate(en));
+const lowData = () => localStorage.getItem('gac-low') === 'true';
+let household, primaryProfile, nextVisit, queueInfo, vaultKey, vaultSalt;
+const member = () => household?.people[household.active];
+function activeDependentName() { return household?.active ? member().profile.name : ''; }
+const daily = () => member()?.reminders || [];
+const dateKey = () => new Date(Date.now()+19800000).toISOString().slice(0,10);
+const vaultId = () => 'gac-family-v2:' + currentUser.patientId;
+const randomBytes = size => crypto.getRandomValues(new Uint8Array(size));
+const encode = bytes => btoa(Array.from(new Uint8Array(bytes), b => String.fromCharCode(b)).join(''));
+const decode = data => Uint8Array.from(atob(data), c => c.charCodeAt(0));
+
+async function derive(password,salt) {
+  const raw = await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,
+    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(key,salt,value) {
+  const iv = randomBytes(12);
+  const bytes = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(value)));
+  return JSON.stringify({salt:encode(salt),iv:encode(iv),data:encode(bytes)});
+}
+async function unseal(key,entry) {
+  const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(entry.iv)},key,decode(entry.data));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function unlockHousehold(password) {
+  primaryProfile = state.profile;
+  household = {active:0, people:[{reminders:[],scans:[]}]};
+  try {
+    const saved = JSON.parse(localStorage.getItem(vaultId()));
+    vaultSalt = saved ? decode(saved.salt) : randomBytes(16);
+    vaultKey = await derive(password,vaultSalt);
+    if (saved) household.people = await unseal(vaultKey,saved);
+  } catch {
+    vaultKey = null;
+    showToast('Device storage unavailable','Local changes will only last for this session.','!');
+  }
+  refreshMember();
+}
+let revision = 0;
+async function saveHousehold() {
+  const id = ++revision;
+  try {
+    const sealed = await seal(vaultKey,vaultSalt,household.people);
+    if (id === revision) localStorage.setItem(vaultId(),sealed);
+  } catch {
+    showToast('Not saved on device','Storage unavailable or full. Changes only last for this session.','!');
+    return false;
+  }
+  return true;
+}
+function refreshMember() {
+  const dependent = activeDependentName();
+  $('#who').hidden = currentUser?.role !== 'patient';
+  $('#who').textContent = tr('Care for','देखभाल','काळजी') + ' · ' + state.profile.name + ' ⌄';
+  $('#share-record').hidden = Boolean(dependent) || currentUser?.role !== 'patient';
+  $('.abha-card').hidden = $('#share-record').hidden;
+  $('#abha-share-qr').textContent = 'QR';
+  $('#abha-share-qr').dataset.loaded = 'false';
+  $('#symptom-details').value = '';
+  state.selectedSymptoms.clear();
+  $('#triage-result').hidden = true;
+  $('#chat-log').replaceChildren();
+  appendChat(tr('I can help with visits, records and reminders. I cannot give medical advice.','मैं मुलाकात, रिकॉर्ड और रिमाइंडर में मदद कर सकती हूँ। मैं चिकित्सा सलाह नहीं देती।','मी भेटी, नोंदी आणि आठवणींसाठी मदत करू शकते. मी वैद्यकीय सल्ला देऊ शकत नाही.'),'guide');
+  renderSymptoms();
+  updateProfileUI();
+  renderMedicines();
+  renderScans();
+}
+function switchMember(index) {
+  if (!household.active) primaryProfile = state.profile;
+  household.active = index;
+  state.profile = member().profile || primaryProfile;
+  nextVisit = queueInfo = null;
+  showPasses([]);
+  $('#reminder').reset();
+  $('#chat-input').value='';
+  $('#visit-status').textContent='';
+  refreshMember();
+  $('#care-dialog').close();
+  navigate('home');
+  fetchQueue();
+}
+function renderToday() {
+  const locale = languageConfig[state.language].locale;
+  $('#today-date').textContent = new Date().toLocaleDateString(locale,{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
+  const visit = nextVisit;
+  const pending = daily().filter(r=>r.taken !== dateKey());
+  const phc = currentUser?.selectedPhc?.name;
+  let title, detail, action, go;
+  if (visit) {
+    title = visitDate(visit.date) + ' · ' + visit.slot;
+    detail = visit.facility + ' · ' + visit.tokenNumber;
+    if (queueInfo?.facility === visit.facility && queueInfo.date === visit.date && navigator.onLine)
+      detail += ' · ' + tr('App visits','ऐप की मुलाकातें','ॲपमधील भेटी') + ' ' + queueInfo.totalInQueue;
+    action = tr('View visit pass','टोकन देखें','पास पाहा');
+    go = () => navigate('appointments');
+  } else if (pending.length) {
+    title = pending[0].time + ' · ' + pending[0].name;
+    detail = tr('Your daily reminder','आपका दैनिक रिमाइंडर','तुमची रोजची आठवण');
+    action = translate('Medicines');
+    go = () => navigate('medicines');
+  } else {
+    title = phc || tr('Choose your health centre','अपना स्वास्थ्य केंद्र चुनें','तुमचे आरोग्य केंद्र निवडा');
+    detail = phc ? tr('Plan your next visit.','अपनी अगली मुलाकात तय करें।','पुढील भेट ठरवा.') :
+      tr('Search by village or use your location.','गाँव खोजें या अपने स्थान का उपयोग करें।','गाव शोधा किंवा तुमचे स्थान वापरा.');
+    action = phc ? translate('Book a visit') : translate('Find PHC');
+    go = () => phc ? navigate('appointments') : openModal('location');
+  }
+  const card = $('#next-care');
+  card.innerHTML = '<h2></h2><p></p><button class="btn btn--primary"></button>';
+  $('h2',card).textContent = title;
+  $('p',card).textContent = detail;
+  $('button',card).textContent = action + ' →';
+  $('button',card).onclick = go;
+  const timeline = $('#care-timeline');
+  timeline.replaceChildren();
+  function row(text,view) {
+    const b = document.createElement('button');
+    b.className='care-row';
+    b.textContent = text;
+    b.onclick=()=>navigate(view);
+    timeline.append(b);
+  }
+  if (visit) row(visitDate(visit.date)+' · '+visit.slot+' · '+visit.facility,'appointments');
+  daily().forEach(r=>row((r.taken === dateKey() ? '✓ ' : '') + r.time+' · '+r.name,'medicines'));
+  if (!timeline.childElementCount) {
+    row(tr('Add a medicine reminder','दवा का रिमाइंडर जोड़ें','औषधाची आठवण जोडा')+' →','medicines');
+    row(translate('Health records')+' →','records');
+  }
+}
+function renderMedicines() {
+  const list = daily(), done = list.filter(r=>r.taken === dateKey()).length;
+  const percent = list.length ? Math.round(100*done/list.length) : 0;
+  $('#dose-summary').textContent = translate('Today') + ' · ' + done + '/' + list.length;
+  $('#adherence-value').textContent = percent+'%';
+  $('.adherence-ring').style.background = 'conic-gradient(var(--green) '+percent+'%,var(--line) 0)';
+  $('#medicine-list').replaceChildren();
+  list.forEach((r,i)=>{
+    const row = document.createElement('div');
+    row.className='care-controls';
+    const taken = r.taken === dateKey();
+    row.innerHTML='<strong></strong><button class="btn btn--quiet"></button><button class="text-btn">×</button>';
+    $('strong',row).textContent=r.time+' · '+r.name;
+    const [mark,remove] = $$('button',row);
+    mark.textContent=translate(taken?'✓ Taken':'Mark taken');
+    mark.setAttribute('aria-pressed',String(taken));
+    mark.onclick=()=>{r.taken=taken?'':dateKey(); renderMedicines(); saveHousehold();};
+    remove.setAttribute('aria-label',translate('Remove')+' '+r.name);
+    remove.onclick=()=>{if(confirm(translate('Remove')+' '+r.name+'?')){list.splice(i,1);renderMedicines();saveHousehold();}};
+    $('#medicine-list').append(row);
+  });
+  renderToday();
+}
+
+function panel(title,html) {
+  const dialog = $('#care-dialog');
+  dialog.innerHTML='<header><h2></h2><button class="close-button" aria-label="Close">×</button></header>'+html;
+  $('h2',dialog).textContent = title;
+  $('.close-button',dialog).onclick=()=>dialog.close();
+  if (!dialog.open) dialog.showModal();
+  return dialog;
+}
+function family() {
+  const d = panel(tr('Family','परिवार','कुटुंब'), `
+    <div id="family-list"></div><form class="care-form">
+    <label>${translate('Full name')}<input required maxlength="60" name="person"></label>
+    <label><input type="checkbox" required> ${tr('I have permission to manage this profile.','मुझे अनुमति मिली है।','मला परवानगी आहे.')}</label>
+    <p>${tr('Profiles, reminders and scans stay on this device. Booking sends the name to the clinic system.','प्रोफ़ाइल, रिमाइंडर और स्कैन इस डिवाइस पर रहते हैं। बुकिंग में नाम भेजा जाएगा।','प्रोफाइल, आठवणी व स्कॅन या उपकरणावर राहतात. भेट नोंदवताना नाव पाठवले जाईल.')}</p>
+    <button class="btn btn--primary">${tr('Add member','सदस्य जोड़ें','सदस्य जोडा')}</button></form>`);
+  household.people.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.className='care-row';
+    b.textContent=(i===household.active?'✓ ':'')+(p.profile || primaryProfile).name;
+    b.onclick=()=>switchMember(i);
+    $('#family-list').append(b);
+  });
+  $('form',d).onsubmit=async e=>{
+    e.preventDefault();
+    const name=e.target.person.value.trim();
+    if (!name || household.people.some(p=>(p.profile || primaryProfile).name.toLowerCase()===name.toLowerCase()))
+      return e.target.person.reportValidity() && alert(tr('Choose a unique name','अलग नाम चुनें','वेगळे नाव निवडा'));
+    household.people.push({profile:{...defaultProfile,name},reminders:[],scans:[]});
+    await saveHousehold();
+    switchMember(household.people.length-1);
+  };
+}
+function more() {
+  const d=panel(translate('More'),'<div id="care-menu"></div><small></small>');
+  $('small',d).textContent=currentUser.patientId;
+  function option(label,action){
+    const b=document.createElement('button');
+    b.className='care-row';
+    b.textContent=label;
+    b.onclick=()=>{d.close();action();};
+    $('#care-menu').append(b);
+  }
+  option(translate('Your profile'),()=>openModal('profile'));
+  if(currentUser.role==='patient') option(tr('Family','परिवार','कुटुंब'),family);
+  for (const view of ['records','triage','teleconsult']) option(translate(viewMeta[view][1]),()=>navigate(view));
+  option(translate('Ask Sunita Tai'),openAssistant);
+  option(tr('Dark mode','डार्क मोड','गडद मोड')+' ◐',()=>{
+    const html=document.documentElement;
+    html.dataset.theme=(html.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark'?'light':'dark';
+    localStorage.setItem('gac-theme',html.dataset.theme);
+  });
+  option(tr('Low data','कम डेटा','कमी डेटा')+(lowData()?' ✓':' ○'),()=>{
+    localStorage.setItem('gac-low',String(!lowData()));
+    document.documentElement.classList.toggle('low-data',lowData());
+    if (lowData()) state.socket?.disconnect();
+    else if(state.socket) state.socket.connect();
+    else initRealtimeQueue();
+    more();
+  });
+  option(tr('Log out','लॉग आउट','बाहेर पडा'),async()=>{
+    closeAllOverlays(); showAuth(); $('#app').hidden=true;
+    try {
+      const res = await fetch('/api/v1/auth/logout',{method:'POST',signal:AbortSignal.timeout(5000)});
+      if(!res.ok && res.status !== 401) throw Error();
+    } catch {sessionStorage.setItem('gac-logout-pending','1');}
+    history.replaceState(null,'',location.pathname);
+    location.reload();
+  });
+}
+
+function summary() {
+  const p=state.profile;
+  return [p.name, ...[['Age',p.age],['Blood group',p.bloodGroup],['Conditions',p.conditions],
+    ['Allergies',p.allergies],['Village',p.village]].filter(([,v])=>v).map(([k,v])=>translate(k)+' · '+v),
+    ...daily().map(r=>translate('Medicines')+' · '+r.time+' '+r.name),
+    nextVisit && [nextVisit.facility,nextVisit.date,nextVisit.slot,nextVisit.tokenNumber].join(' · '),
+    new Date().toLocaleString(languageConfig[state.language].locale)].filter(Boolean).join('\n');
+}
+function passport(save) {
+  const d=panel(translate('Health records'),`<form class="care-form">
+    <p>${tr('One snapshot per device. Saving replaces the previous copy. Use a unique passphrase.','एक बार में एक प्रति। नई प्रति पुरानी को बदल देगी। अलग पासफ़्रेज़ चुनें।','एकच प्रत साठवता येते. नवीन प्रत जुनी बदलेल. वेगळा पासफ्रेज वापरा.')}</p>
+    <label>${tr('Passport passphrase','पासपोर्ट पासफ़्रेज़','पासपोर्ट पासफ्रेज')}<input type="password" name="secret" required minlength="12" autocomplete="off"></label>
+    <button class="btn btn--primary">${translate(save?'Save offline passport':'Open offline passport')}</button>
+    <p role="status"></p></form>`);
+  $('form',d).onsubmit=async e=>{
+    e.preventDefault();
+    const password=e.target.secret.value;
+    try {
+      const id='gac-passport-v1';
+      if(save){
+        const salt=randomBytes(16);
+        localStorage.setItem(id,await seal(await derive(password,salt),salt,summary()));
+        d.close();
+        showToast(translate('Saved on this device'),state.profile.name);
+      }else{
+        const entry=JSON.parse(localStorage.getItem(id));
+        const value=await unseal(await derive(password,decode(entry.salt)),entry);
+        panel(translate('Health records'),'<pre></pre><button class="text-btn">'+translate('Remove')+'</button>');
+        $('pre',d).textContent=value;
+        $('.text-btn',d).onclick=()=>{localStorage.removeItem(id);d.close();};
+      }
+    }catch{
+      $('[role=status]',d).textContent=tr('Check your passphrase and device storage.','पासफ़्रेज़ और स्टोरेज जाँचें।','पासफ्रेज आणि स्टोरेज तपासा.');
+    }
+  };
+}
+function renderScans(){
+  const list=$('#scans');
+  list.replaceChildren();
+  member().scans.forEach((scan,i)=>{
+    const b=document.createElement('button');
+    b.className='care-row';
+    b.textContent=translate('Prescription scans')+' · '+scan.date+' · '+(i+1);
+    b.onclick=()=>{
+      const d=panel(scan.date,'<img alt="Prescription"><button class="text-btn">'+translate('Remove')+'</button>');
+      $('img',d).src=scan.src;
+      $('.text-btn',d).onclick=()=>{member().scans.splice(i,1);saveHousehold();renderScans();d.close();};
+    };
+    list.append(b);
+  });
+}
+async function addScan(e){
+  const file=e.target.files[0], owner=member();
+  if(!file)return;
+  e.target.value='';
+  try{
+    if(!/^image\/(jpeg|webp|png)$/.test(file.type) || file.size>12000000) throw Error();
+    const bitmap=await createImageBitmap(file);
+    const scale=Math.min(1,1400/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=bitmap.width*scale;
+    canvas.height=bitmap.height*scale;
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    const scan={date:dateKey(),src:canvas.toDataURL('image/jpeg',0.84)};
+    owner.scans.push(scan);
+    if(!await saveHousehold()) owner.scans.splice(owner.scans.indexOf(scan),1);
+    renderScans();
+  }catch{showToast('Cannot read scan','Choose a JPEG, PNG or WebP under 12 MB.','!');}
+}
+function answerAssistant(message){
+  const text=message.toLowerCase();
+  let view='triage', response=tr('Prepare notes for your clinician. I cannot assess symptoms.','अपने डॉक्टर के लिए नोट बनाएँ। मैं लक्षणों का आकलन नहीं कर सकती।','डॉक्टरांसाठी नोंदी करा. मी लक्षणांचे मूल्यमापन करू शकत नाही.');
+  if(/book|visit|appointment|भेट|बुक|मुलाकात/.test(text)){
+    view='appointments';
+    response=nextVisit ? [nextVisit.facility,nextVisit.date,nextVisit.slot].join(' · ') :
+      tr('Choose a centre, date and time, then check your visit pass.','केंद्र, तारीख और समय चुनें, फिर टोकन देखें।','केंद्र, तारीख व वेळ निवडा आणि पास पाहा.');
+  }else if(/medicine|dose|दवा|औषध|remind/.test(text)){
+    view='medicines';
+    response=daily().map(r=>r.time+' '+r.name).join('\n') || tr('Copy reminders from your prescription.','पर्चे से रिमाइंडर जोड़ें।','चिठ्ठीवरून आठवणी जोडा.');
+  }else if(/record|रिकॉर्ड|नोंदी|passport/.test(text)){
+    view='records';response=translate('Health records');
+  }
+  appendChat(response,'guide');
+  const b=document.createElement('button');
+  b.className='care-row';b.textContent=translate(viewMeta[view][1])+' →';
+  b.onclick=()=>{closeOverlay('assistant');navigate(view);};
+  $('#chat-log').append(b); b.scrollIntoView({block:'nearest'});
+}
+function refreshLabels(){
+  const reg=authMode==='register';
+  $('#auth-name-field').hidden=$('#auth-role-field').hidden=!reg;
+  $('#auth-name').required=reg;
+  $('#auth-password').autocomplete=reg?'new-password':'current-password';
+  $('#auth-title').textContent=translate(reg?'Create your account':'Welcome');
+  $('#auth-subtitle').textContent=translate(reg?'Your health information will be linked to this account.':'Log in to continue to Gram Arogya Connect.');
+  $('#auth-submit').textContent=translate(reg?'Create account':'Log in');
+  $('#auth-switch').textContent=translate(reg?'Already have an account? Log in':'New user? Create account');
+  $$('[aria-label]').forEach(el=>{
+    el.dataset.initialLabel ||= el.getAttribute('aria-label');
+    el.setAttribute('aria-label',translate(el.dataset.initialLabel));
+  });
+  $('#voice-controls').replaceChildren();
+  function voice(label,action){
+    const b=document.createElement('button');
+    b.className='text-btn'; b.textContent=label;b.onclick=action;
+    $('#voice-controls').append(b);
+  }
+  const Speech=window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(Speech)voice(tr('Dictate','बोलें','बोला'),()=>{
+    if(!confirm(tr('Your browser may send audio to its speech service. Continue?','ब्राउज़र ऑडियो भेज सकता है। जारी रखें?','ब्राउझर ऑडिओ पाठवू शकतो. पुढे जायचे?')))return;
+    const mic=new Speech();
+    mic.lang=languageConfig[state.language].locale;
+    mic.onresult=e=>{$('#chat-input').value=e.results[0][0].transcript;};
+    mic.onerror=()=>$('#chat-input').focus();
+    mic.onend=()=>$('#voice-controls').classList.remove('listening');
+    mic.start();
+    $('#voice-controls').classList.add('listening');
+  });
+  if(window.speechSynthesis)voice(tr('Read aloud','सुनें','ऐका'),()=>{
+    speechSynthesis.cancel();
+    const utterance=new SpeechSynthesisUtterance($$('.chat-message--guide').at(-1)?.textContent || '');
+    utterance.lang=languageConfig[state.language].locale;
+    speechSynthesis.speak(utterance);
+  });
+}
+function initCare(){
+  document.documentElement.dataset.theme=localStorage.getItem('gac-theme') || '';
+  document.documentElement.classList.toggle('low-data',lowData());
+  $('#care-dialog').onclose=e=>{if(!e.target.open)e.target.replaceChildren();};
+  $('#who').onclick=family;
+  $$('[data-action=more]').forEach(b=>b.onclick=more);
+  $('#reminder').onsubmit=e=>{
+    e.preventDefault();
+    const form=e.target;
+    const name=form.medicine.value.trim();
+    if(!name)return;
+    daily().push({name,time:form.time.value});
+    daily().sort((a,b)=>a.time.localeCompare(b.time));
+    saveHousehold(); form.reset();renderMedicines();
+  };
+  $('#share-record').onclick=()=>{
+    if(confirm(tr('Anyone with this link can read your latest saved profile until expiry. Continue?','लिंक वाला व्यक्ति आपकी सहेजी प्रोफ़ाइल देख सकेगा। जारी रखें?','लिंक असलेली व्यक्ती तुमचे साठवलेले प्रोफाइल पाहू शकते. पुढे जायचे?')))ensureDoctorShareQr(true);
+  };
+  $('#scan').onchange=addScan;
+  $('#print-record').onclick=()=>{$('#print-sheet').textContent='Gram Arogya Connect\n'+summary();window.print();$('#print-sheet').textContent='';};
+  $('#open-pass').onclick=()=>passport(false);
+  $('#save-pass').onclick=()=>passport(true);
+  document.addEventListener('visits:updated',e=>{nextVisit=e.detail.next;renderToday();});
+  document.addEventListener('visits:queue',e=>{queueInfo=e.detail;renderToday();});
+  let lastDay=dateKey();
+  setInterval(()=>{if(lastDay!==dateKey()){lastDay=dateKey();renderMedicines();}},30000);
+  if(sessionStorage.getItem('gac-logout-pending')) $('#auth-error').textContent='Offline sign-out. Your server session may remain active.';
+}

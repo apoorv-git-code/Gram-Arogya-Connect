@@ -1,159 +1,43 @@
-# Gram Arogya Connect
+# Gram Arogya Connect 2.0
 
-A mobile-first rural healthcare companion for patients, ASHA workers, and PHC care teams. The interface is designed to remain useful on slow or interrupted connections and provides clear fallbacks when the demo backend is unavailable.
+Mobile-first PWA for patients and ASHA workers. The repository retains the existing Gram-Arogya-Connect-v1.5.5 deployment path. Use synthetic data during evaluation.
 
-## What is included
+## Local setup
 
-- Guided symptom check with urgent-symptom escalation
-- Video/audio teleconsultation workspace with device checks and call controls
-- PHC appointment booking and a live Socket.IO queue
-- Local medicine adherence tracking
-- ABHA-style health summary and document timeline
-- ASHA priority-visit workspace with offline batch sync
-- Emergency dispatch flow with location fallback
-- Offline English, Hindi, and Marathi translation across the full interface
-- Responsive desktop and mobile layouts
-- iOS-inspired glass surfaces, native-feeling controls, and refined motion
-- Persistent collapsible desktop sidebar with a compact icon rail
-- Accessible loading, focus, reduced-motion, and connection states
+Use Node 22.13+ or Node 24, npm and a running MongoDB instance. In this directory run the following in PowerShell.
 
-## Requirements
+    npm ci
+    Copy-Item .env.example .env
+    node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
-- Node.js 22 or newer (Node.js 24 LTS recommended)
-- npm, included with Node.js
-- A current version of Chrome, Edge, Firefox, or Safari
-- MongoDB (optional — see below; the app runs fine without it)
+Set ENCRYPTION_KEY in .env to the generated value and configure MONGODB_URI. Keep the same key across restarts and deployments. Preserve existing keys when upgrading. Never overwrite an existing .env. Without a stable key, previously encrypted profiles cannot be recovered. MongoDB is required for registration and sign-in.
 
-## Install and run
+    npm test
+    npm start
 
-Extract the complete ZIP, open a terminal in the extracted folder, and run:
+Open http://localhost:4000. Use HTTPS for remote access, set NODE_ENV=production, CLIENT_ORIGIN and PUBLIC_BASE_URL to match the public site, and configure one trusted proxy hop for the current hosting setup. The server supports SSL_KEY_PATH and SSL_CERT_PATH for direct TLS.
 
-```bash
-npm ci
-cp .env.example .env
-```
+## What to try
 
-Open `.env` and set `ENCRYPTION_KEY` (generate one with the command in the
-comment above it in `.env.example`). If you have MongoDB running locally
-or a connection string for a hosted instance (e.g. MongoDB Atlas), set
-`MONGODB_URI` too — if you skip this, the app still runs, using its
-built-in offline queue and in-memory fallback data until a database is
-available.
+- Choose English, Hindi or Marathi before sign-in. Register, sign in and select a PHC by location, town or manual entry. Searches use OpenStreetMap services. Some dynamic messages remain in English.
+- Save a dated visit and open its token QR. The queue represents app reservations only. Check with the facility directly. Existing undated rows stay in MongoDB and cannot be placed on a calendar without a date.
+- Use the family selector to add an authorized dependent on this device. Use distinct names. Appointments store the dependent name under the account. The account holder controls all bookings. Dependent profiles, daily checklists and prescription photos stay in encrypted browser storage tied to the account password. Clearing browser storage or losing the original password can lose them. Photos are compressed copies. Keep originals.
+- Open Records to print a summary or save one encrypted offline passport per browser. Unlock it on the login screen using the separate passphrase. Saving replaces the last snapshot. Refresh it after a change. Offline reopening requires an earlier successful app-shell installation.
+- Save the account profile before creating a doctor link. Anyone holding that link can see the latest saved profile until expiry. RECORD_SHARE_DAYS defaults to 30. Local scans, dependent profiles and local reminders are excluded. No live ABHA integration.
+- More includes device preview, family, Sunita Tai, dark mode, low-data mode and logout. Low-data mode stops live queue updates. Refresh manually. Browser dictation and speech vary by device. Reminders operate inside the app. Sunita Tai offers navigation help only.
+- Visit notes are for clinician review. Camera and microphone checks are local previews. Emergency links open the dialler. There is no ambulance dispatch, live remote consultation, automated diagnosis or prescription OCR.
 
-```bash
-npm start
-```
+## Field operations
 
-Open <http://localhost:4000>.
+Register as a worker and retrieve the user ID from More. A trusted coordinator must verify the worker and assign each patient after checking identity and consent. Run these commands on the server connected to the intended database.
 
-### Running with MongoDB (recommended)
+    node scripts/asha.js verify WORKER_PID
+    node scripts/asha.js assign WORKER_PID PATIENT_PID
+    node scripts/asha.js unassign WORKER_PID PATIENT_PID
+    node scripts/asha.js revoke WORKER_PID
 
-```bash
-# if you don't already have MongoDB installed locally:
-#   https://www.mongodb.com/docs/manual/installation/
-mongod --dbpath ./mongo-data &
-npm start
-```
+Sign in again after verification. Revocation retains assignments. Remove assignments separately when needed. Load the roster online before working offline. Sync pending visit completions when connected and confirm before clearing browser storage.
 
-### Running without MongoDB
+## Release checks
 
-Just run `npm start`. Every patient profile and ASHA visit record you
-create will be encrypted and queued in `src/data/offline-queue.json`
-(git-ignored) and auto-synced to MongoDB the moment `MONGODB_URI` becomes
-reachable — nothing is lost while it's offline.
-
-### Optional: HTTPS
-
-Set `SSL_KEY_PATH` and `SSL_CERT_PATH` in `.env` to a key/cert pair to
-serve directly over HTTPS. For local testing, generate a self-signed pair:
-
-```bash
-openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 365
-```
-
-For real deployments, terminate TLS at a reverse proxy instead — see
-`SUGGESTIONS.md`.
-
-For automatic server restarts while editing:
-
-```bash
-npm run dev
-```
-
-If port 4000 is busy:
-
-```bash
-PORT=4001 npm start
-```
-
-Then open <http://localhost:4001>.
-
-## Project layout
-
-```text
-public/
-  index.html             Interface structure
-  css/style.css          Design system and responsive layout
-  js/app.js              Frontend state, API calls, and interactions
-  images/                Local visual assets
-src/
-  config/db.js           MongoDB connection (never crashes the app if DB is down)
-  config/https.js        Optional HTTPS cert/key loader
-  controllers/           Profile, queue, SOS, and sync request handlers
-  middleware/security.js Helmet, NoSQL-injection sanitizer, rate limiting
-  middleware/errorHandler.js  404 + global error catcher
-  models/                Mongoose schemas (Profile, AshaSyncRecord, SosDispatch)
-  utils/encryption.js    AES-256-GCM field-level encryption
-  utils/idGuard.js       Blocks raw/unmasked government ID numbers
-  utils/offlineQueue.js  Offline auto-sync queue (the "FTP layer")
-  validators/            Per-route input validation middleware
-  routes/api.js          REST API routes
-  server.js              Express, Socket.IO, and HTTPS server bootstrap
-```
-
-## API routes
-
-All API routes begin with `/api/v1`.
-
-| Method | Route | Purpose |
-| --- | --- | --- |
-| GET | `/health` | Server health check |
-| GET/POST | `/profile` | Read or update the patient profile |
-| POST | `/profile/batch` | Flush a batch of offline-collected profiles |
-| GET | `/queue` | Read the live queue |
-| POST | `/appointments` | Book a queue token |
-| POST | `/sos` | Trigger an emergency dispatch (rate-limited + 10s cooldown) |
-| GET/POST | `/sync/asha` | Read or submit ASHA offline-sync batches |
-
-## Data, encryption, and privacy
-
-Patient profiles and ASHA visit records are encrypted at rest (AES-256-GCM,
-`src/utils/encryption.js`) before they touch MongoDB or the offline queue
-file. Raw/unmasked government ID numbers (Aadhaar, ABHA) are rejected by
-`src/utils/idGuard.js` wherever they appear in a request — only masked IDs
-("91-XXXX-XXXX-1234") are ever stored. If MongoDB isn't reachable, records
-are encrypted and queued locally, then auto-synced once it is (see
-`src/utils/offlineQueue.js`). See `SUGGESTIONS.md` for what's still needed
-before this should hold real patient data (authentication is the big one).
-
-## v1.5.0 fresh-start behavior
-- Uses a fresh local MongoDB database by default: `gram_arogya_connect_v15`, so old demo/users from v1.4 do not appear.
-- New accounts start with an empty health profile, consultation history, records, prescriptions, and medicine list.
-- Health profile data is keyed by the authenticated user's unique patient ID and encrypted before MongoDB storage.
-- Browser profile cache is also namespaced by patient ID, preventing one signed-in person's profile from appearing for another.
-- Existing v1.4 data is not deleted; it remains in the old `gram_arogya_connect` database unless you explicitly remove it.
-
-## v1.5.3 changes
-- The login screen is shown on every app/site opening; an existing session never bypasses the login gate.
-- "Remember my login ID" can prefill the previous login ID and role. The app never stores the password.
-- Registration returns to the login gate so the new account must authenticate before entering.
-- Removed demo BP/SpO2/timeline values and demo PHC appointment options.
-- Appointments are now stored per patient in MongoDB (`appointments` collection).
-- Queue counts are derived from saved appointments; fake token progression, fake wait times, and random offline confirmations were removed.
-- PHC suggestions come from location/facility lookup rather than bundled example facilities.
-
-
-## v1.5.4 changes
-- Patient/ASHA role selection appears only during account creation.
-- Login identifies the stored account role automatically from MongoDB.
-- Remembered login hints store only the login ID, never the role or password.
+Run npm test, review indexes on a database copy, test real devices and review privacy, storage retention and access logs before processing real health information. Confirm external service agreements and clinic workflows separately. Bump the shell revision in public/sw.js after changing cached files. Historical report and suggestions files describe previous builds.

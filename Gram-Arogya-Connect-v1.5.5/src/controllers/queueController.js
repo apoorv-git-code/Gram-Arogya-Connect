@@ -1,29 +1,78 @@
 'use strict';
-const crypto = require('crypto');
-const Appointment = require('../models/Appointment');
 
-async function getQueue(req,res,next){
-  try{
-    const facility=String(req.query.facility||req.user.selectedPhc?.name||'').trim();
-    if(!facility) return res.json({success:true,data:{facility:null,nowServing:null,totalInQueue:0,estimatedWaitMins:null}});
-    const totalInQueue=await Appointment.countDocuments({facility,status:'confirmed'});
-    return res.json({success:true,data:{facility,nowServing:null,totalInQueue,estimatedWaitMins:null}});
-  }catch(e){next(e)}
+const crypto = require('node:crypto');
+const Appointment = require('../models/Appointment');
+const {toSvg} = require('../utils/qrSvg');
+const {validDate, availableSlots, indiaClock} = require('../validators/appointmentValidator');
+
+function facilityKey(req, name) {
+  const selected = req.user.selectedPhc;
+  return selected?.name === name && /^osm-(node|way|relation)-\d+$/.test(selected.id)
+    ? selected.id : name.toLowerCase().replace(/\s+/g, ' ');
 }
-async function listAppointments(req,res,next){
-  try{const rows=await Appointment.find({patientId:req.user.patientId}).sort({createdAt:-1}).limit(20).lean();return res.json({success:true,data:rows});}catch(e){next(e)}
+
+function pass({facility, date, slot, dependentName, tokenNumber, status}) {
+  return {facility, date, slot, dependentName, tokenNumber, status, qrSvg:toSvg(tokenNumber)};
 }
-async function bookAppointment(req,res,next){
-  try{
-    const {facility,slot}=req.body;
-    const tokenNumber=`GAC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-    const booking=await Appointment.create({patientId:req.user.patientId,patientName:req.user.name,facility,slot,tokenNumber});
-    const totalInQueue=await Appointment.countDocuments({facility,status:'confirmed'});
-    const data={tokenNumber:booking.tokenNumber,patientName:booking.patientName,facility:booking.facility,slot:booking.slot,status:booking.status,bookedAt:booking.createdAt,queuePosition:totalInQueue,estimatedWaitMins:null};
-    const io=req.app.get('io'); if(io) io.emit('queue:update',{facility,nowServing:null,totalInQueue,estimatedWaitMins:null});
-    return res.status(201).json({success:true,message:'Appointment booked successfully.',data});
-  }catch(e){next(e)}
+
+async function getQueue(req,res,next) {
+  try {
+    const facility = String(req.query.facility || req.user.selectedPhc?.name || '').trim();
+    const date = req.query.date || indiaClock().slice(0,10);
+    if (!facility) return res.json({success:true,data:getSnapshot()});
+    if (facility.length > 200 || !validDate(date)) return res.status(400).json({success:false,message:'Check facility and date.'});
+    const rows = await Appointment.find({facilityKey:facilityKey(req,facility), date, status:'confirmed'})
+      .select('slot patientId tokenNumber').sort({slot:1}).lean();
+    const remaining = availableSlots(date);
+    const upcoming = rows.filter(row => remaining.includes(row.slot));
+    const position = upcoming.findIndex(row => row.patientId === req.user.patientId);
+    res.json({success:true,data:{
+      facility,date,totalInQueue:upcoming.length,
+      queuePosition:position < 0 ? null : position + 1,
+      available:remaining.filter(slot => !upcoming.some(row => row.slot === slot))
+    }});
+  } catch (error) {next(error);}
 }
-function getSnapshot(){return {facility:null,nowServing:null,totalInQueue:0,estimatedWaitMins:null};}
-function tick(){}
-module.exports={getQueue,listAppointments,bookAppointment,getSnapshot,tick};
+
+async function listAppointments(req,res,next) {
+  try {
+    const rows = await Appointment.find({patientId:req.user.patientId,status:'confirmed',date:{$gte:indiaClock().slice(0,10)}})
+      .sort({date:1,slot:1}).lean();
+    res.json({success:true,data:rows.map(pass)});
+  } catch (error) {next(error);}
+}
+
+function notify(req) {
+  // Connected browsers refetch only their own authenticated queue.
+  req.app.get('io')?.emit('queue:update',{refresh:true});
+}
+
+async function bookAppointment(req,res,next) {
+  try {
+    const {facility,date,slot,dependentName} = req.body;
+    const booking = await Appointment.create({
+      patientId:req.user.patientId, patientName:req.user.name, dependentName,
+      facility,facilityKey:facilityKey(req,facility),date,slot,
+      tokenNumber:'GAC-' + crypto.randomBytes(8).toString('hex').toUpperCase()
+    });
+    notify(req);
+    res.status(201).json({success:true,data:pass(booking)});
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({success:false,message:'This time is already booked. Please select another time.'});
+    next(error);
+  }
+}
+
+async function cancelAppointment(req,res,next) {
+  try {
+    const row = await Appointment.findOneAndUpdate({
+      patientId:req.user.patientId,tokenNumber:req.params.tokenNumber,status:'confirmed'
+    },{$set:{status:'cancelled'}},{new:true});
+    if (!row) return res.status(404).json({success:false,message:'No active visit found.'});
+    notify(req);
+    res.json({success:true,data:{tokenNumber:row.tokenNumber,status:row.status}});
+  } catch (error) { next(error); }
+}
+
+function getSnapshot() {return {facility:null,totalInQueue:0,queuePosition:null,available:[]};}
+module.exports={getQueue,listAppointments,bookAppointment,cancelAppointment,getSnapshot};

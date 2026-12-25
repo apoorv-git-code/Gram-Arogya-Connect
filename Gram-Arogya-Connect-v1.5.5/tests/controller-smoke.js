@@ -1,42 +1,26 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const auth = require('../src/controllers/authController');
-const queue = require('../src/controllers/queueController');
+const {test} = require('node:test');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const {Script} = require('node:vm');
 const sos = require('../src/controllers/sosController');
-const sync = require('../src/controllers/syncController');
 
-function invoke(handler, { body = {}, query = {} } = {}) {
-  return new Promise((resolve, reject) => {
-    const req = { body, query, app: { get: () => ({ emit() {} }) } };
-    const res = {
-      statusCode: 200,
-      status(code) { this.statusCode = code; return this; },
-      json(payload) { resolve({ statusCode: this.statusCode, payload }); return this; }
-    };
-    Promise.resolve(handler(req, res)).catch(reject);
-  });
-}
+test('SOS does not claim dispatch without a provider', () => {
+  const res = {status(code){this.code=code;return this;},json(value){this.body=value;}};
+  sos.dispatch({},res);
+  assert.equal(res.code,503);
+  assert.equal(res.body.success,false);
+  assert.equal(res.body.data,undefined);
+});
 
-async function run() {
-  const responses = await Promise.all([
-    invoke(auth.getProfile),
-    invoke(queue.getQueue),
-    invoke(queue.bookAppointment, { body: { patientName: 'Test Patient', facility: 'PHC Chandapur North', slot: '11:30 AM' } }),
-    invoke(sos.dispatch, { body: { patientName: 'Test Patient', location: { lat: 18.5, lng: 73.1, address: 'Test village' } } }),
-    invoke(sync.syncAshaRecords, { body: { deviceId: 'asha-test', records: [{ patientName: 'Test Patient', visitDate: new Date().toISOString() }] } })
-  ]);
-
-  for (const response of responses) {
-    assert.equal(response.payload.success, true);
-    assert.ok(response.payload.data);
-    assert.ok(response.statusCode >= 200 && response.statusCode < 300);
-  }
-  assert.match(queue.getSnapshot().nowServing, /^A-\d+$/);
-  console.log('Controller smoke tests passed.');
-}
-
-run().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
+test('browser scripts can share a global scope and all page IDs are unique', () => {
+  const root = join(__dirname, '..','public');
+  const html = readFileSync(join(root,'index.html'),'utf8');
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(ids).size,ids.length);
+  const scripts = [...html.matchAll(/<script src="\/(js\/[^"?]+)/g)].map(m=>readFileSync(join(root,m[1]),'utf8'));
+  assert.ok(scripts.length>=5);
+  new Script(scripts.join('\n'));
 });

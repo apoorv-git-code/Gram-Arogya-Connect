@@ -28,6 +28,23 @@ function maskAbhaId(rawId, fallback = null) {
   return `91-XXXX-XXXX-${digits.slice(-4).padStart(4, 'X')}`;
 }
 
+function profileFields(input) {
+  const updates = {};
+  for (const field of ['name', 'age', 'gender', 'bloodGroup', 'village', 'primaryHealthCenter']) {
+    if (Object.hasOwn(input, field)) updates[field] = input[field];
+  }
+  if (input.vitals) {
+    const fields = ['heightCm', 'weightKg', 'bpSystolic', 'bpDiastolic', 'pulseBpm', 'spo2Percent'];
+    updates.vitals = Object.fromEntries(fields.filter(k => Object.hasOwn(input.vitals, k)).map(k => [k, input.vitals[k]]));
+  }
+  const list = value => (Array.isArray(value) ? value : String(value).split(',')).map(s => s.trim()).filter(Boolean);
+  const conditions = input.conditions ?? input.chronicConditions;
+  if (conditions != null) updates.chronicConditions = list(conditions);
+  if (input.allergies != null) updates.allergies = list(input.allergies);
+  if (input.abhaId || input.abhaIdMasked) updates.abhaIdMasked = maskAbhaId(input.abhaId || input.abhaIdMasked);
+  return updates;
+}
+
 async function saveEncryptedDoc(doc) {
   await Profile.updateOne({ clientRecordId: doc.clientRecordId }, { $setOnInsert: doc }, { upsert: true });
 }
@@ -49,13 +66,9 @@ async function getProfile(req, res, next) {
 async function saveProfile(req, res, next) {
   try {
     const current = (await getLatest(req.user.patientId)) || emptyProfile(req.user);
-    const updates = { ...req.body };
-    if (updates.abhaId || updates.abhaIdMasked) {
-      updates.abhaIdMasked = maskAbhaId(updates.abhaId || updates.abhaIdMasked, current.abhaIdMasked);
-      delete updates.abhaId;
-    }
+    const updates = profileFields(req.body);
     const profile = {
-      ...current,
+      ...profileFields(current),
       ...updates,
       patientId: req.user.patientId,
       name: updates.name || current.name || req.user.name,
@@ -77,7 +90,9 @@ async function saveProfileBatch(req, res, next) {
   try {
     let synced = 0, queued = 0;
     for (const item of req.body.profiles) {
-      const record = { ...item, patientId: req.user?.patientId || item.patientId, clientRecordId: item.clientRecordId || crypto.randomUUID() };
+      const patientId = req.user.patientId;
+      const clientRecordId = crypto.createHash('sha256').update(patientId + ':' + item.clientRecordId).digest('hex');
+      const record = { ...emptyProfile(req.user), ...profileFields(item), patientId, clientRecordId, lastUpdatedAt: new Date().toISOString() };
       const encrypted = buildEncryptedDoc(record);
       if (isDbConnected()) { await saveEncryptedDoc(encrypted); synced += 1; }
       else { offlineQueue.enqueue('profile', encrypted); queued += 1; }
