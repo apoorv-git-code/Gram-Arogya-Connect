@@ -1,0 +1,44 @@
+.rounds-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.rounds-open .rounds-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.rounds-layout h2 { font-size: 1.25rem; margin: 10px 0 20px; }
+#rounds-search {
+  background: var(--canvas);
+  border-radius: 14px;
+  color: var(--ink);
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+  font-size: 1rem;
+}
+#asha-patient-list button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 16px 10px;
+  background: transparent;
+  color: var(--green);
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+#asha-patient-list button:hover, #asha-patient-list button[aria-expanded=true] { background: var(--mint); }
+#asha-patient-list strong { display: block; color: var(--ink); font-size: 1rem; }
+#asha-patient-list small { color: var(--muted); font-size: .875rem; }
+#asha-patient-record, .rounds-layout button { overflow-wrap: anywhere; scroll-margin-top: 100px; }
+#asha-patient-record dl { display: grid; grid-template-columns: 1fr 1.5fr; gap: 14px; margin: 24px 0; font-size: .95rem; }
+#asha-patient-record dt { color: var(--muted); }
+#asha-patient-record dd { margin: 0; }
+#asha-patient-record button { min-height: 46px; }
+#rounds-status { color: var(--green); font-weight: 600; font-size: .95rem; }
+@media (max-width: 740px) {
+  .rounds-open .rounds-layout { grid-template-columns: minmax(0, 1fr); }
+  .rounds-open .rounds-roster { display: none; }
+}

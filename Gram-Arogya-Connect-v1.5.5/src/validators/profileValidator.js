@@ -28,16 +28,28 @@ function validateProfile(req, res, next) {
     return res.status(400).json({ success: false, message: '"name" must be a non-empty string.', data: null });
   }
 
-  if (body.age !== undefined && (typeof body.age !== 'number' || body.age < 0 || body.age > 120)) {
+  if (body.age != null && (typeof body.age !== 'number' || body.age < 0 || body.age > 120)) {
     return res.status(400).json({ success: false, message: '"age" must be a number between 0 and 120.', data: null });
   }
 
-  if (body.gender !== undefined && !ALLOWED_GENDERS.includes(body.gender)) {
+  if (body.gender !== undefined && body.gender !== '' && !ALLOWED_GENDERS.includes(body.gender)) {
     return res.status(400).json({ success: false, message: `"gender" must be one of: ${ALLOWED_GENDERS.join(', ')}.`, data: null });
   }
 
+  for (const key of ['village', 'primaryHealthCenter', 'bloodGroup', 'abhaId', 'abhaIdMasked']) {
+    if (body[key] != null && typeof body[key] !== 'string') {
+      return res.status(400).json({ success: false, message: 'Invalid profile field: ' + key });
+    }
+  }
+  for (const key of ['conditions', 'chronicConditions', 'allergies']) {
+    const value = body[key];
+    if (value != null && typeof value !== 'string' && !(Array.isArray(value) && value.every(item => typeof item === 'string'))) {
+      return res.status(400).json({ success: false, message: 'Invalid list: ' + key });
+    }
+  }
+
   if (body.vitals !== undefined) {
-    if (typeof body.vitals !== 'object' || Array.isArray(body.vitals)) {
+    if (!body.vitals || typeof body.vitals !== 'object' || Array.isArray(body.vitals)) {
       return res.status(400).json({ success: false, message: '"vitals" must be an object.', data: null });
     }
     const { heightCm, weightKg, bpSystolic, bpDiastolic, pulseBpm, spo2Percent } = body.vitals;

@@ -1,0 +1,19 @@
+.shell { width: min(920px, 100% - 28px); margin: 4vh auto; }
+.brand { margin-bottom: 20px; }
+.brand img { width: 52px; height: 52px; background: white; border-radius: 50%; }
+.brand strong { display: block; }
+.brand span,.field small,.error p { color: var(--muted); }
+.card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.head { color: white; background: #094f46; padding: var(--pad); }
+.head p { font-size: .78rem; letter-spacing: .1em; color: #ffe09c; font-weight: 700; }
+.head h1,.error h1 { margin-block: 8px; }
+.grid { padding: var(--pad); display: grid; grid-template-columns: repeat(auto-fit,minmax(min(310px,100%),1fr)); gap: 12px; }
+.field { background: var(--canvas); border-radius: 14px; padding: 14px; break-inside: avoid; }
+.notice { margin: 0 var(--pad) var(--pad); padding: 16px; border-radius: 14px; background: var(--mint); }
+.error { text-align: center; padding: 42px 22px; }
+@media print {
+  :root { color-scheme: light; --ink: black; --paper: white; --canvas: white; --muted: #444; }
+  .shell { margin: 0; width: 100%; }
+  .head,.head p { color: black; background: white; }
+  .grid { grid-template-columns: 1fr 1fr; }
+}

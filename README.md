@@ -1,5 +1,11 @@
 # Gram Arogya Connect
 
+See the [2.0 setup and feature guide](Gram-Arogya-Connect-v1.5.5/README.md). The deployment directory retains its original name.
+
+<details><summary>Historical release notes through 1.5.3</summary>
+
+# Gram Arogya Connect
+
 A mobile-first rural healthcare companion for patients, ASHA workers, and PHC care teams. The interface is designed to remain useful on slow or interrupted connections and provides clear fallbacks when the demo backend is unavailable.
 
 ## What is included
@@ -151,3 +157,5 @@ before this should hold real patient data (authentication is the big one).
 - Appointments are now stored per patient in MongoDB (`appointments` collection).
 - Queue counts are derived from saved appointments; fake token progression, fake wait times, and random offline confirmations were removed.
 - PHC suggestions come from location/facility lookup rather than bundled example facilities.
+
+</details>

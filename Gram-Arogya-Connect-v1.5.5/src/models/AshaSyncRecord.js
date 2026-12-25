@@ -17,6 +17,8 @@ const { encryptField, decryptField } = require('../utils/encryption');
 const ashaSyncRecordSchema = new Schema(
   {
     clientRecordId: { type: String, required: true, unique: true },
+    workerId: { type: String, index: true },
+    assignmentId: { type: String, index: true },
     deviceId: { type: String, required: true, index: true },
     syncId: { type: String, required: true },
     receivedAt: { type: String, required: true },
@@ -30,9 +32,11 @@ const ashaSyncRecordSchema = new Schema(
 );
 
 function buildEncryptedDoc(plain) {
-  const { clientRecordId, deviceId, syncId, receivedAt, ...sensitive } = plain;
+  const { clientRecordId, workerId, assignmentId, deviceId, syncId, receivedAt, ...sensitive } = plain;
   return {
     clientRecordId,
+    workerId,
+    assignmentId,
     deviceId,
     syncId,
     receivedAt,
@@ -46,6 +50,7 @@ function toPlainRecord(doc) {
   if (sensitive === null) return null;
   return {
     clientRecordId: doc.clientRecordId,
+    assignmentId: doc.assignmentId,
     deviceId: doc.deviceId,
     syncId: doc.syncId,
     receivedAt: doc.receivedAt,

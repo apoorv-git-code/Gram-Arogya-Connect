@@ -17,6 +17,8 @@ const { validateSyncBatch } = require('../validators/syncValidator');
 const { validateSos } = require('../validators/sosValidator');
 const { sosLimiter } = require('../middleware/security');
 
+router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
 // Account authentication
 router.post('/auth/register', userAuth.register);
 router.post('/auth/login', userAuth.login);
@@ -37,12 +39,14 @@ router.get('/queue', userAuth.requireAuth, queueController.getQueue);
 router.get('/appointments', userAuth.requireAuth, queueController.listAppointments);
 router.post('/appointments', userAuth.requireAuth, validateAppointment, queueController.bookAppointment);
 
+router.delete('/appointments/:tokenNumber', userAuth.requireAuth, queueController.cancelAppointment);
+
 // ASHA workspace (role protected)
 router.get('/asha/patients', userAuth.requireAuth, ashaController.requireAsha, ashaController.patients);
 
 // Offline ASHA sync
-router.post('/sync/asha', validateSyncBatch, syncController.syncAshaRecords);
-router.get('/sync/asha', syncController.getSyncHistory);
+router.post('/sync/asha', userAuth.requireAuth, ashaController.requireAsha, validateSyncBatch, syncController.syncAshaRecords);
+router.get('/sync/asha', userAuth.requireAuth, ashaController.requireAsha, syncController.getSyncHistory);
 
 // Emergency — extra rate limiter on top of the cooldown validator
 router.post('/sos', sosLimiter, validateSos, sosController.dispatch);

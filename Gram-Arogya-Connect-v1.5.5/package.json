@@ -1,6 +1,6 @@
 {
   "name": "gram-arogya-connect",
-  "version": "1.5.8",
+  "version": "2.0.0",
   "description": "Gram Arogya Connect - fresh per-user healthcare PWA",
   "main": "src/server.js",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node tests/controller-smoke.js"
+    "test": "node --test tests/*.js"
   },
   "keywords": [
     "healthcare",
