@@ -5,7 +5,7 @@ $('#auth-forgot').onclick = () => {
   $('#auth-error').textContent = '';
   const d = panel(tr('Reset password','पासवर्ड बदलें','पासवर्ड बदला'), `
     <form class="care-form">
-      <label>${translate('Phone or email')}<input name="loginId" autocomplete="username" required maxlength="254"></label>
+      <label>${tr('Email address','ईमेल पता','ईमेल पत्ता')}<input name="loginId" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" required maxlength="254"></label>
       <button type="button" class="btn btn--quiet" id="send-reset">${tr('Send code','कोड भेजें','कोड पाठवा')}</button>
       <p role="status"></p>
       <label>${tr('8-digit code','8 अंकों का कोड','८ अंकी कोड')}<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label>
@@ -45,19 +45,21 @@ $('#auth-forgot').onclick = () => {
     }
   }
 
+  const validEmail = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.loginId.value.trim());
   send.onclick = async () => {
-    if (!form.loginId.reportValidity()) return;
+    if (!form.loginId.reportValidity() || !validEmail()) { error.textContent = tr('Enter a valid email address, for example name@example.com.','सही ईमेल पता दर्ज करें, जैसे name@example.com।','योग्य ईमेल पत्ता टाका, उदा. name@example.com.'); return; }
     status.textContent = '';
     const result = await post('forgot-password',{});
     if (!result?.success || !form.isConnected) return;
     status.textContent = result.demo
       ? tr('Local demo — check the server terminal for the code.','डेमो के लिए सर्वर टर्मिनल में कोड देखें।','डेमोसाठी सर्व्हर टर्मिनलमध्ये कोड पहा.')
-      : tr('If registered, check your phone or email. Codes last ten minutes. Wait a minute before resending.','यदि पंजीकृत हैं तो फ़ोन या ईमेल देखें। कोड दस मिनट तक मान्य है। दोबारा भेजने से पहले एक मिनट रुकें।','नोंदणी असल्यास फोन किंवा ईमेल तपासा. कोड दहा मिनिटे वैध आहे. पुन्हा पाठवण्यापूर्वी एक मिनिट थांबा.');
+      : tr('If registered, check your email. The code lasts ten minutes. Wait a minute before resending.','यदि पंजीकृत हैं तो फ़ोन या ईमेल देखें। कोड दस मिनट तक मान्य है। दोबारा भेजने से पहले एक मिनट रुकें।','नोंदणी असल्यास फोन किंवा ईमेल तपासा. कोड दहा मिनिटे वैध आहे. पुन्हा पाठवण्यापूर्वी एक मिनिट थांबा.');
     form.code.focus();
   };
   form.onsubmit = async event => {
     event.preventDefault();
     if (submit.disabled) return;
+    if (!validEmail()) { error.textContent = tr('Enter a valid email address, for example name@example.com.','सही ईमेल पता दर्ज करें, जैसे name@example.com।','योग्य ईमेल पत्ता टाका, उदा. name@example.com.'); form.loginId.focus(); return; }
     if (form.confirmPassword.value !== form.password.value) {
       error.textContent = tr('Passwords do not match.','पासवर्ड मेल नहीं खाते।','पासवर्ड जुळत नाहीत.');
       form.confirmPassword.focus();

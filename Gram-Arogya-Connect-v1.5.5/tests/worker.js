@@ -45,7 +45,7 @@ async function test() {
   User.exists = async () => false;
   User.create = async data => ({ ...data, save: async () => {} });
   const registration = await call(userAuth.register, null, {
-    name: 'Test', password: 'test-password', loginId: 'example', role: 'asha',
+    name: 'Test', password: 'test-password', loginId: 'asha@example.com', role: 'asha',
     ashaVerified: true, assignedWorkerId: 'worker-1'
   });
   assert.equal(registration.payload.data.ashaVerified, false);

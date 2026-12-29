@@ -688,9 +688,6 @@ async function loadAshaPatients() {
 
 async function initAccount() {
   bindAccountUI();
-  const remembered = loadJSON('gac-login-hint', null);
-  if (remembered?.loginId) $('#auth-login').value = remembered.loginId;
-  $('#auth-remember').checked = Boolean(remembered?.loginId);
   try {
     if (localStorage.getItem('gac-logout-pending') || sessionStorage.getItem('gac-logout-pending')) {
       await finishLogout();
@@ -777,13 +774,14 @@ function showAuth(){ $('#app').hidden=true; $('#auth-screen').hidden=false; docu
 function hideAuth(){ $('#app').hidden=false; $('#auth-screen').hidden=true; document.body.style.overflow=''; }
 async function submitAuth(event){
   event.preventDefault(); const button=$('#auth-submit'); const error=$('#auth-error'); error.textContent=''; button.disabled=true;
-  const body={loginId:$('#auth-login').value.trim(),password:$('#auth-password').value,remember:$('#auth-remember').checked};
+  const body={loginId:$('#auth-login').value.trim(),password:$('#auth-password').value};
+  const email=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if(!email.test(body.loginId)){ error.textContent=translate('Enter a valid email address, for example name@example.com.'); $('#auth-login').focus(); button.disabled=false; return; }
   if(authMode==='register'){ body.name=$('#auth-name').value.trim(); body.role=document.querySelector('input[name="auth-role"]:checked')?.value||'patient'; }
   try{
     const mode=authMode;
     const response=await fetch(`/api/v1/auth/${mode}`,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
     const payload=await response.json(); if(!response.ok)throw new Error(payload.message||'Could not continue');
-    if(body.remember) saveJSON('gac-login-hint',{loginId:body.loginId}); else localStorage.removeItem('gac-login-hint');
     if(mode==='register'){
       // Registration creates the account, but app access still requires a deliberate login.
       currentUser=null; authMode='login'; refreshLabels(); $('#auth-password').value='';
@@ -800,4 +798,17 @@ async function submitAuth(event){
 async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{credentials:'same-origin'});if(!r.ok)return;const p=await r.json();if(p.data){state.profile={...state.profile,...p.data,conditions:Array.isArray(p.data.chronicConditions)?p.data.chronicConditions.join(', '):(p.data.conditions||state.profile.conditions),allergies:Array.isArray(p.data.allergies)?p.data.allergies.join(', '):(p.data.allergies||state.profile.allergies)};updateProfileUI();}}catch{}}
 function detectAndSuggestPhc() { return searchFacilities(); }
 function applyUserLocation() { updateVisitFacility(currentUser?.selectedPhc); }
+
+const passwordToggle = $('#auth-password-toggle');
+if(passwordToggle){
+  passwordToggle.addEventListener('click',()=>{
+    const input=$('#auth-password');
+    const showing=input.type==='text';
+    input.type=showing?'password':'text';
+    passwordToggle.setAttribute('aria-pressed',String(!showing));
+    passwordToggle.setAttribute('aria-label',showing?'Show password':'Hide password');
+    passwordToggle.title=showing?'Show password':'Hide password';
+    input.focus({preventScroll:true});
+  });
+}
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

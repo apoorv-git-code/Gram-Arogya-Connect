@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { isDbConnected } = require('../config/db');
 const scrypt = (password,salt)=>new Promise((resolve,reject)=>crypto.scrypt(password,salt,64,(e,k)=>e?reject(e):resolve(k.toString('hex'))));
 const tokenHash = token => crypto.createHash('sha256').update(token).digest('hex');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function cookie(req,name){ const raw=req.headers.cookie||''; const item=raw.split(';').map(v=>v.trim()).find(v=>v.startsWith(name+'=')); return item?decodeURIComponent(item.slice(name.length+1)):null; }
 function publicUser(u){return {id:u._id,name:u.name,loginId:u.loginId,patientId:u.patientId,role:u.role||'patient',ashaVerified:u.role==='asha' && u.ashaVerified===true,ashaApplication:u.role==='asha'?u.ashaApplication:undefined,location:u.location||null,selectedPhc:u.selectedPhc||null};}
 // Only a valid cookie can recover the key used to wrap this browser's local vault key.
@@ -11,18 +12,23 @@ function sessionResponse(user, token) {
   const wrappingKey = crypto.createHmac('sha256', token).update('gac-family-wrap-v1').digest('base64');
   return {success:true, data:publicUser(user), wrappingKey};
 }
-async function register(req,res,next){try{if(!isDbConnected())return res.status(503).json({success:false,message:'Database is temporarily unavailable. Please try again shortly.'}); const {name,loginId,password,location=null,role='patient'}=req.body||{}; if(!['patient','asha'].includes(role))return res.status(400).json({success:false,message:'Choose Patient or ASHA worker.'}); if(!name||!loginId||typeof password!=='string'||password.length<8)return res.status(400).json({success:false,message:'Name, phone/email, and a password of at least 8 characters are required.'}); const id=String(loginId).trim().toLowerCase(); if(await User.exists({loginId:id}))return res.status(409).json({success:false,message:'An account already exists for this phone/email.'}); const salt=crypto.randomBytes(16).toString('hex'); const passwordHash=await scrypt(password,salt); const user=await User.create({name:String(name).trim(),loginId:id,passwordHash,passwordSalt:salt,patientId:`PID-GAC-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,role,location:location||undefined}); return res.status(201).json({success:true,data:publicUser(user)});}catch(e){next(e)}}
+async function register(req,res,next){try{if(!isDbConnected())return res.status(503).json({success:false,message:'Database is temporarily unavailable. Please try again shortly.'}); const {name,loginId,password,location=null,role='patient'}=req.body||{}; if(!['patient','asha'].includes(role))return res.status(400).json({success:false,message:'Choose Patient or ASHA worker.'}); if(!name||!loginId||typeof password!=='string'||password.length<8)return res.status(400).json({success:false,message:'Name, email, and a password of at least 8 characters are required.'}); const id=String(loginId).trim().toLowerCase(); if(!EMAIL_RE.test(id))return res.status(400).json({success:false,message:'Enter a valid email address, for example name@example.com.'}); if(await User.exists({loginId:id}))return res.status(409).json({success:false,message:'An account already exists for this phone/email.'}); const salt=crypto.randomBytes(16).toString('hex'); const passwordHash=await scrypt(password,salt); const user=await User.create({name:String(name).trim(),loginId:id,passwordHash,passwordSalt:salt,patientId:`PID-GAC-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,role,location:location||undefined}); return res.status(201).json({success:true,data:publicUser(user)});}catch(e){next(e)}}
 async function login(req,res,next) {
   try {
     if (!isDbConnected()) return res.status(503).json({success:false,message:'Database is temporarily unavailable.'});
-    const {loginId,password,remember=false} = req.body || {};
-    const user = await User.findOne({loginId:String(loginId || '').trim().toLowerCase()});
+    const {loginId,password} = req.body || {};
+    const id = String(loginId || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(id)) return res.status(400).json({success:false,message:'Enter a valid email address, for example name@example.com.'});
+    const user = await User.findOne({loginId:id});
     const deny = () => res.status(401).json({success:false,message:'Incorrect login details.'});
     if (!user) return deny();
     const hash = await scrypt(String(password || ''), user.passwordSalt);
     if (!crypto.timingSafeEqual(Buffer.from(hash,'hex'), Buffer.from(user.passwordHash,'hex'))) return deny();
     const token = crypto.randomBytes(32).toString('hex');
-    const maxAge = remember === true ? 60*60*24*30 : 60*60*12;
+    // Keep the server session valid while the browser is open. The cookie itself is a
+    // browser-session cookie, so a normal refresh keeps the login but fully closing
+    // the browser removes the cookie and requires login next time.
+    const maxAge = 60*60*24;
     // A concurrent reset must invalidate even a sign-in already checking the old password.
     const sessionUser = await User.findOneAndUpdate(
       {_id:user._id, passwordHash:user.passwordHash},
@@ -31,7 +37,7 @@ async function login(req,res,next) {
     );
     if (!sessionUser) return deny();
     const secure = process.env.NODE_ENV==='production' ? '; Secure' : '';
-    res.setHeader('Set-Cookie','gac_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+maxAge+secure);
+    res.setHeader('Set-Cookie','gac_session='+token+'; HttpOnly; SameSite=Strict; Path=/'+secure);
     return res.json(sessionResponse(sessionUser,token));
   } catch (error) { next(error); }
 }

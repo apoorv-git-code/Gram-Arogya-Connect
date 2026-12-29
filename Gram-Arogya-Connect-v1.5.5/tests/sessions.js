@@ -20,7 +20,7 @@ function response() {
 }
 
 test('login, session lookup, logout and a concurrent password reset', async () => {
-  const user = {_id:'1',loginId:'demo',patientId:'p1',passwordSalt:'salt',passwordHash:await auth.scrypt('demo-password','salt')};
+  const user = {_id:'1',loginId:'demo@example.com',patientId:'p1',passwordSalt:'salt',passwordHash:await auth.scrypt('demo-password','salt')};
   User.findOne = async filter => filter.loginId === user.loginId ||
     (filter.sessionTokenHash === user.sessionTokenHash && user.sessionExpiresAt > filter.sessionExpiresAt.$gt) ? user : null;
   User.findOneAndUpdate = async (filter, update) => {
@@ -33,9 +33,10 @@ test('login, session lookup, logout and a concurrent password reset', async () =
   };
   const fail = err => { throw err; };
   const login = response();
-  const body = {loginId:'demo',password:'demo-password'};
+  const body = {loginId:'demo@example.com',password:'demo-password'};
   await auth.login({body},login,fail);
-  assert.match(login['Set-Cookie'], /HttpOnly; SameSite=Strict; Path=\/; Max-Age=43200/);
+  assert.match(login['Set-Cookie'], /HttpOnly; SameSite=Strict; Path=\/$/);
+  assert.doesNotMatch(login['Set-Cookie'], /Max-Age|Expires=/);
   const req = { headers:{cookie:login['Set-Cookie'].split(';')[0]} };
   const me = response();
   await auth.requireAuth(req,me,() => auth.me(req,me));
