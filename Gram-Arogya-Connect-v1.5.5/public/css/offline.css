@@ -1,0 +1,27 @@
+#offline-notice, .offline-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 18px;
+  align-items:center;
+  margin-bottom:18px;
+}
+#offline-notice {
+  padding:14px 18px;
+  background:var(--mint);
+  color:var(--ink);
+  border-radius:14px;
+  font-size:.94rem;
+  line-height:1.5;
+}
+.offline-actions:empty, #offline-notice[hidden] { display:none; }
+.offline-copy { overflow-wrap:anywhere; }
+.offline-copy article {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  padding:14px 0;
+  border-top:1px solid var(--line);
+}
+#care-dialog .offline-copy img { max-width:156px; border-radius:10px; }
+#care-dialog .offline-copy article pre { flex:1 1 180px; min-width:0; margin:0; }

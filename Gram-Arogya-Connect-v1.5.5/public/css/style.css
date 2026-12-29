@@ -128,6 +128,10 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green-dark
 .role-picker input { position: absolute; opacity: 0; }
 .role-picker span { display: block; border: 1px solid var(--line); text-align: center; border-radius: 12px; padding: 10px; cursor: pointer; }
 .role-picker input:checked + span,.is-selected,.dose-button.is-taken { color: var(--green); background: var(--mint); border-color: currentColor; font-weight: 700; }
+.auth-tools { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:0 14px; border-top:1px solid var(--line); margin-top:8px; padding-top:6px; font-size:.88rem; }
+.auth-tools a { display:inline-flex; align-items:center; min-height:44px; color:var(--green); text-decoration:none; }
+.auth-content .auth-tools #open-pass { margin:0; }
+.auth-tools a.emergency-link { color:var(--red); padding-inline:0; }
 .auth-content .auth-error { color: var(--red); }
 
 /* Navigation */

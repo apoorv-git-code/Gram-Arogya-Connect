@@ -1,0 +1,26 @@
+.assistant-drawer { grid-template-columns:minmax(0,1fr); gap:12px }
+.assistant-drawer__header { padding-bottom:12px; border-bottom:1px solid var(--line) }
+.assistant-drawer__header strong { font-size:1.14rem }
+.assistant-drawer .chat-message { white-space:pre-line }
+.assistant-drawer .suggestion-chips { flex-wrap:wrap; gap:6px }
+.assistant-drawer .suggestion-chips button { font-size:.84rem; min-height:38px; padding:5px 10px }
+.assistant-drawer .suggestion-chips button:hover { background:var(--mint) }
+#voice-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:12px; border-top:1px solid var(--line) }
+#voice-controls button { display:flex; align-items:center; justify-content:center; gap:7px; border-radius:12px; font-weight:650; color:var(--green); background:var(--mint); font-size:.95rem }
+#voice-controls button svg { width:20px; height:20px }
+#voice-controls button.active { color:var(--red); background:var(--red-soft) }
+#voice-controls button.active svg { display:none }
+#voice-controls button.active::before { content:''; width:12px; height:12px; border-radius:2px; background:currentColor }
+#voice-controls button:hover:enabled { box-shadow:inset 0 0 0 1px currentColor }
+#voice-controls label, #voice-controls small { grid-column:1 / -1 }
+#voice-controls label { display:flex; gap:8px; align-items:center; cursor:pointer; font-size:.88rem }
+#voice-controls label input { margin:0 }
+#voice-controls small:empty { display:none }
+@media (max-width:450px), (max-height:620px) {
+  .assistant-drawer { inset:auto 6px 6px auto; width:min(420px,100% - 12px); height:min(680px,100dvh - 12px); padding:12px; gap:9px }
+  .assistant-drawer .suggestion-chips button { flex:1 1 0; min-width:0; padding:5px; white-space:normal; line-height:1.25; overflow-wrap:anywhere }
+}
+@media (max-height:510px) {
+  .assistant-drawer { grid-template-rows:auto minmax(120px,1fr) auto auto auto }
+  .assistant-drawer .suggestion-chips { visibility:hidden; height:0 }
+}

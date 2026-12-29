@@ -232,8 +232,12 @@ function showPasses(visits) {
     card.className = 'visit-pass panel';
     card.innerHTML = '<div class="visit-qr">' + visit.qrSvg + '</div><div><small>VISIT PASS</small><h3></h3><p></p><strong></strong></div><button class="text-btn">Cancel visit</button>';
     $('button',card).textContent=tr('Cancel visit','मुलाकात रद्द करें','भेट रद्द करा');
-    $('small',card).textContent = visit.linkedAt ? 'Hospital record linked' :
-      visit.partner ? 'Show at facility desk' : 'App visit only';
+    $('button',card).disabled = !navigator.onLine;
+    $('button',card).hidden = Boolean(visit.checkedInAt);
+    const labels = [];
+    if (visit.checkedInAt) labels.push(tr('Checked in','आगमन दर्ज','आगमन नोंदले'));
+    if (visit.linkedAt) labels.push(translate('Hospital record linked'));
+    $('small',card).textContent = labels.join(' · ') || translate(visit.partner ? 'Show at facility desk' : 'App visit only');
     $('h3',card).textContent = visit.facility;
     $('p',card).textContent = [visit.dependentName || currentUser.name,visitDate(visit.date),visit.slot + ' IST'].join(' · ');
     $('strong',card).textContent = visit.tokenNumber;
@@ -242,6 +246,7 @@ function showPasses(visits) {
       try {
         await visitAPI('appointments/' + encodeURIComponent(visit.tokenNumber),{method:'DELETE'});
         card.remove();
+        showPasses(visits.filter(v => v.tokenNumber !== visit.tokenNumber));
         await fetchQueue();
       } catch (error) { showToast('Unable to cancel',error.message,'!'); }
     };
@@ -252,6 +257,7 @@ function showPasses(visits) {
 
 async function loadPasses() {
   const revision = ++visitRevision;
+  if (!navigator.onLine) return;
   try {
     const {data} = await visitAPI('appointments');
     if (revision === visitRevision) showPasses(data);
@@ -291,6 +297,10 @@ async function refreshQueue() {
   visitSlots = [];
   renderSlots();
   const note = $('#queue-note');
+  if (!navigator.onLine) {
+    note.textContent = $('#slot-options').textContent = tr('Connect to check times and book.','समय देखने और बुक करने के लिए इंटरनेट जोड़ें।','वेळ पाहण्यासाठी आणि बुक करण्यासाठी इंटरनेट जोडा.');
+    return;
+  }
   if (!currentUser || !facility) {
     note.textContent = translate('Choose a facility to see upcoming visits.');
     return;

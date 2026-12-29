@@ -3,32 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Facility desk · Gram Arogya Connect</title>
+  <title>Hospital dashboard · Gram Arogya Connect</title>
+  <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/desk.css">
   <script defer src="/js/desk.js"></script>
 </head>
 <body>
   <main>
-    <header><img src="/css/app-icon.svg" width="40" height="40" alt="">Gram Arogya Connect</header>
-    <h1>Facility desk</h1>
-    <p>Scan the visit pass with a USB scanner or enter the token printed below the QR. Use the doctor QR separately for a shared summary.</p>
-    <form id="lookup" autocomplete="off">
-      <label>Facility key<input id="key" required type="password" autocomplete="off" maxlength="64"></label>
-      <label>Visit token<input id="token" required placeholder="GAC-…" maxlength="20" spellcheck="false"></label>
-      <button>Check pass</button>
-      <button type="reset" class="secondary">Clear desk</button>
-    </form>
-    <section hidden>
-      <h2 id="name"></h2>
-      <p id="details"></p>
-      <form id="link" autocomplete="off">
-        <label>Hospital record number<input required id="reference" maxlength="64" placeholder="e.g. OPD-1042"></label>
-        <label class="check"><input required type="checkbox">I checked the patient’s identity against the hospital register and obtained permission to link this visit.</label>
-        <button>Link this visit</button>
-        <p>Only the reference is saved. No clinical records are transferred. This link cannot be edited from the desk.</p>
-      </form>
-    </section>
-    <p role="status" id="status"></p>
+    <header class="bar">
+      <a href="/"><img class="brand-logo" src="/images/gram-arogya-connect-logo.png" alt="">Gram Arogya Connect</a>
+      <button class="btn btn--quiet" id="theme">Dark mode</button>
+    </header>
+    <div class="care-landscape">
+      <div>
+        <span>FACILITY DESK</span>
+        <h1>Hospital dashboard</h1>
+        <p id="facility">Manage arrivals and link visit passes to your register.</p>
+      </div>
+      <div class="theme-scene"><button class="theme-sun" aria-label="Switch theme"></button></div>
+    </div>
+    <div class="workspace">
+      <div class="panel">
+        <div class="panel__header">
+          <h2 id="access">Open your desk</h2>
+          <button form="lookup" type="reset" class="text-btn">Clear desk</button>
+        </div>
+        <form id="lookup" autocomplete="off">
+          <label class="field" id="credential"><span>Facility key</span><input id="key" required type="password" autocomplete="off" maxlength="64" placeholder="Enter your private key"></label>
+          <label class="field"><span>Visit token <small id="optional">(optional)</small></span><input id="token" placeholder="GAC-…" maxlength="20" spellcheck="false"></label>
+          <small>Scan the visit pass with a USB scanner or type the token below the QR.</small>
+          <button class="btn btn--primary">Open dashboard</button>
+        </form>
+        <p role="status" id="status"></p>
+        <section id="visit" hidden>
+          <h2 id="name"></h2>
+          <p id="details"></p>
+          <button class="btn btn--quiet" id="arrive">Check in patient</button>
+          <p id="record"></p>
+          <form id="link" autocomplete="off">
+            <label class="field"><span>Hospital record number</span><input required id="reference" maxlength="64" placeholder="e.g. OPD-1042"></label>
+            <label class="check"><input required type="checkbox">I checked the patient’s identity against the hospital register and obtained permission to link this visit.</label>
+            <button class="btn btn--primary">Link this visit</button>
+            <small>Only the reference is saved. No clinical records are transferred. This link cannot be edited from the desk.</small>
+          </form>
+          <button class="text-btn" id="next">Clear patient</button>
+        </section>
+        <footer>Desk clears after 2 minutes of inactivity.</footer>
+      </div>
+      <div id="intro" class="panel">
+        <span class="eyebrow-chip">RECEPTION</span>
+        <h2>Managing a visit</h2>
+        <ol>
+          <li><strong>Review the week</strong><p>Use your facility key to see six app slots each day. Times are in IST.</p></li>
+          <li><strong>Check in an arrival</strong><p>Verify the pass and confirm the patient’s name and time before checking in.</p></li>
+          <li><strong>Link with permission</strong><p>Match the visit to your register. Use the separate doctor QR to view a shared summary.</p></li>
+        </ol>
+      </div>
+      <section id="schedule" class="panel" hidden>
+        <div class="panel__header">
+          <div><p>APP VISITS · IST</p><h2>Visit schedule</h2></div>
+          <button class="btn btn--quiet" id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>Refresh</button>
+        </div>
+        <p id="sync" role="status"></p>
+        <div id="days" role="group" aria-label="Visit date"></div>
+        <div class="metrics">
+          <div><strong id="booked"></strong>Booked</div>
+          <div><strong id="arrivals"></strong>Checked in</div>
+          <div><strong id="linked"></strong>Linked</div>
+        </div>
+        <div class="bar">
+          <strong id="day"></strong>
+          <select id="filter" aria-label="Filter schedule">
+            <option value="all">All slots</option>
+            <option value="booked">Booked</option>
+            <option value="waiting">Awaiting arrival</option>
+            <option value="arrived">Checked in</option>
+            <option value="unlinked">Unlinked visits</option>
+          </select>
+        </div>
+        <div id="rows"></div>
+        <footer>Scan a pass to see patient details. App slots do not reflect walk-ins.</footer>
+      </section>
+    </div>
   </main>
 </body>
 </html>

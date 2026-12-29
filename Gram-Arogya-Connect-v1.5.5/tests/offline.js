@@ -73,7 +73,7 @@ test('installation includes all app assets and updates only our caches', async (
   const expected = new Set(['/manifest.webmanifest', '/socket.io/socket.io.js']);
   for (const html of ['index.html', 'doctor.html']) {
     for (const [, src] of read(html).matchAll(/(?:href|src)="(\/[^"]+)"/g)) {
-      expected.add(new URL(src, origin).pathname);
+      if (src !== '/desk.html') expected.add(new URL(src, origin).pathname);
     }
   }
   for (const dir of ['js', 'css', 'images']) {
@@ -93,7 +93,7 @@ test('only shell navigation and static assets work from cache, including version
   assert.equal(await (await sw.request('/?lang=hi', 'navigate')).text(), '/index.html');
   assert.equal(await (await sw.request('/css/style.css?v=1.5.6')).text(), '/css/style.css');
   assert.equal(await (await sw.request('/socket.io/socket.io.js')).text(), '/socket.io/socket.io.js');
-  for (const route of ['/doctor.html?t=secret', '/doctor?t=secret', '/api/v1/profile', '/api/v1/shared-record/secret',
+  for (const route of ['/desk.html', '/doctor.html?t=secret', '/doctor?t=secret', '/api/v1/profile', '/api/v1/shared-record/secret',
     '/socket.io/?transport=polling', '/js/missing.js', '/js/app.js?t=secret', 'https://other.example/css/style.css']) {
     assert.equal(sw.request(route), undefined);
     assert.equal(sw.request(route, 'navigate'), undefined);
@@ -107,4 +107,61 @@ test('a missing script served as SPA HTML cannot replace a working revision', as
   const sw = worker('/js/care.js');
   await assert.rejects(sw.phase('install'), /Unavailable shell asset/);
   assert.deepEqual([...sw.stores.keys()], [old, 'other-app']);
+});
+
+test('an encrypted offline pass retains the QR and excludes medical and desk data', async () => {
+  const handlers = {};
+  const node = () => ({after(){}, before(){}, setAttribute(){}, replaceChildren(){}, append(){}});
+  const env = vm.createContext({
+    crypto: require('node:crypto').webcrypto, TextEncoder, TextDecoder, atob, btoa,
+    window:{addEventListener(){}},
+    document:{createElement:node, addEventListener(name,handler){handlers[name]=handler;}},
+    $:node, $$:()=>[], translate:s=>s, navigator:{onLine:true}, localStorage:{getItem(){}},
+    state:{profile:{conditions:'private'},language:'en'},currentUser:{name:'Parent'}
+  });
+  vm.runInContext(read('js/care.js'),env);
+  vm.runInContext(read('js/offline.js'),env);
+  const pass = {facility:'Test clinic',date:'2030-01-01',slot:'12:00',tokenNumber:'private-token',qrSvg:'<svg/>',dependentName:'Child',recordId:'desk-only'};
+  handlers['visits:updated']({detail:{visits:[pass]}});
+  const encrypted = await vm.runInContext(`(async()=>{
+    const salt=randomBytes(16);
+    vaultKey=await derive('local test phrase',salt);
+    return seal(vaultKey,salt,passSnapshot());
+  })()`,env);
+  assert.doesNotMatch(encrypted,/private-token|Child|Test clinic/);
+  env.entry=JSON.parse(encrypted);
+  const {visits:[visit]}=await vm.runInContext('unseal(vaultKey,entry)',env);
+  assert.equal(visit.name,'Child');
+  assert.equal(visit.qrSvg,pass.qrSvg);
+  assert.equal(visit.tokenNumber,pass.tokenNumber);
+  assert.equal(visit.recordId,undefined);
+  assert.equal(visit.conditions,undefined);
+  await assert.rejects(vm.runInContext("derive('different phrase',decode(entry.salt)).then(key=>unseal(key,entry))",env));
+});
+
+test('a profile draft survives reload only in its owner’s encrypted household',async()=>{
+  const store = new Map();
+  const env = vm.createContext({
+    crypto:require('node:crypto').webcrypto, TextEncoder, TextDecoder, atob, btoa,
+    localStorage:{getItem:key=>store.get(key) ?? null,setItem:(key,value)=>store.set(key,value)},
+    currentUser:{patientId:'first'}, state:{profile:{}},
+    saveJSON(){}, showToast:assert.fail
+  });
+  vm.runInContext(read('js/care.js'),env);
+  await vm.runInContext(`(async()=>{
+    refreshMember=()=>{};
+    const wrapper=encode(randomBytes(32));
+    await unlockHousehold('test password',wrapper);
+    household.people[0].draft={allergies:'sample allergy'};
+    await saveHousehold();
+    state.profile={};
+    await unlockHousehold('test password',wrapper);
+  })()`,env);
+  assert.doesNotMatch(store.get('gac-family-v2:first'),/sample allergy/);
+  assert.equal(env.state.profile.allergies,'sample allergy');
+  assert.equal(env.state.profile.syncPending,'draft');
+  env.currentUser.patientId='second';
+  env.state.profile={};
+  await vm.runInContext("unlockHousehold('test password',encode(randomBytes(32)))",env);
+  assert.equal(env.state.profile.allergies,undefined);
 });

@@ -21,6 +21,13 @@ Run `npm run demo` in this project. This laptop already has the dependencies and
 6. **End the session.** Select **Log out** in Profile or More and refresh. If disconnected, the browser locks locally and retries server logout on refresh after reconnecting.
 7. **Recover access.** Select **Forgot password?** on the login page. Request the code for the same fictional account. Enter the eight digits printed in the demo terminal and choose a new password. The code expires in ten minutes. Sign in again. Resetting the password invalidates the session and cannot unlock earlier device-only data. See [recovery setup](RECOVERY.md).
 
+## Try the reception dashboard, offline passes and voice
+
+- From the sign-in page, open **Hospital desk**. Enter the temporary facility key and leave the token blank. Pick a day and filter the schedule. Patient names require a pass. For a confirmed visit today, verify the patient and choose **Check in patient**. The patient pass shows the arrival after refresh and can no longer be cancelled. Linking a register number still requires separate permission. The desk clears after two idle minutes or when the browser goes offline.
+- In **Appointments**, choose **Save passes offline** and enter a unique passphrase of at least 12 characters. After the service worker installs, disconnect, reload and choose **Open saved passes** on the sign-in screen. Saving replaces this device’s previous pass snapshot. Save again after changes. Remove the copy when finished on a shared device.
+- While signed in, disconnect and edit the primary profile. Choose **Save draft on device**. Reconnect, review the draft and save it online. A new sign-in, live schedule and booking require a connection.
+- Open **Ask Sunita Tai**. Choose **Dictate** and review the transcript before sending. Browser speech recognition may transmit audio to its provider. Use fictional questions only. **Read aloud** and **Read each reply aloud** use installed voices matching the selected language. If unavailable, use text.
+
 ## Show worker approval
 
 1. Note the patient PID in More. In a separate browser profile register as an ASHA worker. Submit `PHC-07` and `AS-42` from the ASHA workspace. Show that the worker has no roster while pending.

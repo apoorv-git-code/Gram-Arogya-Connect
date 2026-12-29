@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const Appointment = require('../models/Appointment');
-const {indiaClock} = require('../validators/appointmentValidator');
+const {indiaClock,slots} = require('../validators/appointmentValidator');
 const {encryptField,decryptField} = require('../utils/encryption');
 
 function partners() {
@@ -30,10 +30,40 @@ function authorize(req,res,next) {
   next();
 }
 
+// The timetable alone never grants access to a patient's pass or identity.
+async function schedule(req,res,next) {
+  try {
+    const now = Date.now();
+    const dates = Array.from({length:7},(_,i)=>indiaClock(now + i*86400000).slice(0,10));
+    const rows = await Appointment.find({partnerId:req.partner.id,status:'confirmed',date:{$in:dates}})
+      .select('date slot linkedAt checkedInAt -_id').lean();
+    const visits = rows.map(row => ({date:row.date,slot:row.slot,
+      linked:Boolean(row.linkedAt),checkedIn:Boolean(row.checkedInAt)}));
+    res.json({data:{facility:req.partner.name,now:indiaClock(now),dates,slots,visits}});
+  } catch (error) {next(error);}
+}
+
+function validToken(token) {
+  return typeof token === 'string' && /^GAC-[A-F0-9]{16}$/.test(token);
+}
+
+async function checkIn(req,res,next) {
+  try {
+    const tokenNumber = req.body?.tokenNumber;
+    if (!validToken(tokenNumber)) return res.status(400).json({message:'Enter the visit pass token.'});
+    const row = await Appointment.findOneAndUpdate({
+      tokenNumber,partnerId:req.partner.id,date:indiaClock().slice(0,10),status:'confirmed',checkedInAt:null
+    },{$set:{checkedInAt:new Date()}},{new:true});
+    if (!row) return res.status(409).json({message:'Check the pass again. Only active visits today can be checked in once.'});
+    req.app.get('io')?.emit('queue:update',{refresh:true,passes:true});
+    res.json({data:{checkedInAt:row.checkedInAt}});
+  } catch (error) {next(error);}
+}
+
 async function visit(req,res,next) {
   try {
     const {tokenNumber,recordId,consent} = req.body || {};
-    if (typeof tokenNumber !== 'string' || !/^GAC-[A-F0-9]{16}$/.test(tokenNumber))
+    if (!validToken(tokenNumber))
       return res.status(400).json({message:'Enter the visit pass token.'});
     const query = {tokenNumber,partnerId:req.partner.id,status:'confirmed',date:{$gte:indiaClock().slice(0,10)}};
     let row;
@@ -53,7 +83,8 @@ async function visit(req,res,next) {
     const reference = row.linkedAt ? decryptField(row.hospitalRef) : null;
     if (row.linkedAt && !reference) return res.status(503).json({message:'Record reference unavailable.'});
     res.json({data:{facility:req.partner.name,name:row.dependentName || row.patientName,
-      date:row.date,slot:row.slot,linkedAt:row.linkedAt || null,recordId:reference}});
+      date:row.date,slot:row.slot,linkedAt:row.linkedAt || null,recordId:reference,
+      checkedInAt:row.checkedInAt || null,today:row.date === indiaClock().slice(0,10)}});
   } catch (error) {next(error);}
 }
-module.exports = {partners,directory,authorize,visit};
+module.exports = {partners,directory,authorize,visit,schedule,checkIn};

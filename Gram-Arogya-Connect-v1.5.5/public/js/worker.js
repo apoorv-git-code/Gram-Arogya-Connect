@@ -40,7 +40,7 @@ const WorkerRounds = (() => {
 
   function status(message = '') {
     const button = el('sync-button');
-    button.disabled = active.busy;
+    button.disabled = active.busy || !navigator.onLine;
     button.textContent = active.busy
       ? t('Syncing…', 'सिंक हो रहा है…', 'सिंक होत आहे…')
       : t('Sync visits', 'मुलाकातें सिंक करें', 'भेटी सिंक करा');
@@ -145,6 +145,7 @@ const WorkerRounds = (() => {
   async function sync() {
     const session = active;
     if (!session?.verified || session.busy) return;
+    if (!navigator.onLine) return offlineStatus();
     if (!session.queue.length) return load(session.user, session.language);
     session.busy = true;
     let message;
@@ -276,6 +277,7 @@ const WorkerRounds = (() => {
     search().oninput = renderList;
     try {
       session.queue = pending();
+      if (!navigator.onLine) return offlineStatus();
       status(t('Refreshing assignments…', 'सूची अपडेट हो रही है…', 'यादी अद्ययावत होत आहे…'));
       const response = await fetch('/api/v1/asha/patients');
       if (session !== active) return;
@@ -299,6 +301,13 @@ const WorkerRounds = (() => {
     }
   }
 
+  function offlineStatus() {
+    if (!active?.verified) return;
+    status(active.loaded
+      ? t('Visits sync on reconnect.', 'इंटरनेट लौटने पर मुलाकातें सिंक होंगी।', 'इंटरनेट परत आल्यावर भेटी सिंक होतील.')
+      : t('Connect to load assignments.', 'सूची के लिए इंटरनेट जोड़ें।', 'यादीसाठी इंटरनेट जोडा.'));
+  }
+  window.addEventListener('offline', offlineStatus);
   window.addEventListener('online', () => { if (active?.verified) load(active.user, active.language); });
   return { load, reset, sync };
 })();

@@ -60,3 +60,46 @@ test('link requires consent, scopes the active visit, encrypts the ID and preven
   await desk.visit(req,res,assert.fail);
   assert.equal(res.code,409);
 });
+
+test('weekly desk schedule is scoped and contains no identifiers or pass tokens',async t=>{
+  const res = response();
+  t.mock.method(Appointment,'find',query=>{
+    assert.equal(query.partnerId,partner.id);
+    assert.equal(query.status,'confirmed');
+    assert.equal(query.date.$in.length,7);
+    const [date] = query.date.$in;
+    return {select(fields) {
+      assert.equal(fields,'date slot linkedAt checkedInAt -_id');
+      return {lean:async()=>[{date,slot:'09:00',patientName:'Private',tokenNumber,linkedAt:new Date()}]};
+    }};
+  });
+  await desk.schedule({partner,query:{partnerId:'partner-two'}},res,assert.fail);
+  const {data} = res.body;
+  assert.equal(data.facility,partner.name);
+  assert.equal(data.dates[0],data.now.slice(0,10));
+  assert.equal(data.dates.length,7);
+  assert.deepEqual(data.visits,[{date:data.dates[0],slot:'09:00',linked:true,checkedIn:false}]);
+});
+
+test('check-in requires a valid token and updates only a confirmed visit today once',async t=>{
+  const res = response();
+  const emit = t.mock.fn();
+  const req = {partner,body:{tokenNumber:'other'},app:{get:()=>({emit})}};
+  await desk.checkIn(req,res,assert.fail);
+  assert.equal(res.code,400);
+  req.body.tokenNumber = tokenNumber;
+  let arrived;
+  t.mock.method(Appointment,'findOneAndUpdate',async (query,update)=>{
+    assert.deepEqual(query,{partnerId:partner.id,tokenNumber,status:'confirmed',checkedInAt:null,
+      date:require('../src/validators/appointmentValidator').indiaClock().slice(0,10)});
+    if (arrived) return null;
+    arrived = update.$set.checkedInAt;
+    return {checkedInAt:arrived,patientName:'Private'};
+  });
+  await desk.checkIn(req,res,assert.fail);
+  assert.ok(arrived instanceof Date);
+  assert.deepEqual(emit.mock.calls[0].arguments,['queue:update',{refresh:true,passes:true}]);
+  assert.deepEqual(res.body.data,{checkedInAt:arrived});
+  await desk.checkIn(req,res,assert.fail);
+  assert.equal(res.code,409);
+});

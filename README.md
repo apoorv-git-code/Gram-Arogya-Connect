@@ -320,6 +320,9 @@ Gram Arogya Connect supports selected healthcare workflows in environments with 
 |---------------|-----------------|
 | Previously installed application shell | ✅ |
 | Saved offline health passport | ✅ |
+| Saved visit passes | Encrypted snapshot, unlocked separately |
+| Profile edits while signed in | Review the local draft and save online |
+| Hospital check-in and linking | Online only |
 | Encrypted local family information | ✅ |
 | Locally stored prescription photos | ✅ |
 | ASHA visit completion after roster loading | ✅ |
@@ -694,6 +697,8 @@ Base API URL
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/desk/schedule` | View the facility’s seven-day schedule without patient identifiers |
+| PUT | `/desk/check-in` | Check in a confirmed visit today using its pass |
 | POST | `/desk/visit` | Verify a visit token |
 | PUT | `/desk/visit` | Link a hospital record reference |
 
@@ -835,11 +840,11 @@ These scripts require the QA dependencies, compatible MongoDB configuration and 
 
 ### Phase 2 — Healthcare Coordination
 
-- [ ] Dedicated hospital administration dashboard
+- [x] Hospital reception dashboard with check-in and schedule filters
 - [ ] Individual doctor and receptionist accounts
 - [ ] Live hospital appointment confirmation
 - [ ] Appointment rescheduling
-- [ ] Offline appointment passes
+- [x] Encrypted offline appointment passes
 - [ ] Medical history timeline
 - [ ] Digital prescription management
 - [ ] Patient consent and access history

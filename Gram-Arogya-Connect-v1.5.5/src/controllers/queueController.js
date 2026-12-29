@@ -19,8 +19,8 @@ function facilityKey(req, name) {
     ? selected.id : name.toLowerCase().replace(/\s+/g, ' ');
 }
 
-function pass({facility, date, slot, dependentName, tokenNumber, status, partnerId, linkedAt}) {
-  return {facility, date, slot, dependentName, tokenNumber, status, partner:Boolean(partnerId), linkedAt, qrSvg:toSvg(tokenNumber)};
+function pass({facility, date, slot, dependentName, tokenNumber, status, partnerId, linkedAt, checkedInAt}) {
+  return {facility, date, slot, dependentName, tokenNumber, status, partner:Boolean(partnerId), linkedAt, checkedInAt, qrSvg:toSvg(tokenNumber)};
 }
 
 async function getQueue(req,res,next) {
@@ -74,7 +74,7 @@ async function bookAppointment(req,res,next) {
 async function cancelAppointment(req,res,next) {
   try {
     const row = await Appointment.findOneAndUpdate({
-      patientId:req.user.patientId,tokenNumber:req.params.tokenNumber,status:'confirmed'
+      patientId:req.user.patientId,tokenNumber:req.params.tokenNumber,status:'confirmed',checkedInAt:null
     },{$set:{status:'cancelled'}},{new:true});
     if (!row) return res.status(404).json({success:false,message:'No active visit found.'});
     notify(req);

@@ -39,6 +39,8 @@ router.get('/facilities/nearby', userAuth.requireAuth, facilityController.nearby
 const desk = require('../controllers/partnerController');
 router.get('/facilities/partners', userAuth.requireAuth, desk.directory);
 router.post('/desk/visit', desk.authorize, desk.visit);
+router.get('/desk/schedule', desk.authorize, desk.schedule);
+router.put('/desk/check-in', desk.authorize, desk.checkIn);
 router.put('/desk/visit', desk.authorize, desk.visit);
 
 // Profile / ABHA

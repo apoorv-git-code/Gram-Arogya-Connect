@@ -53,6 +53,8 @@ async function unlockHousehold(password, wrappingKey) {
     const saved = JSON.parse(localStorage.getItem(vaultId()));
     vaultKey = await familyKey(password,wrappingKey,saved);
     if (saved) household.people = await unseal(vaultKey,saved);
+    const draft = household.people[0].draft;
+    if (draft) Object.assign(state.profile, draft, {syncPending:'draft'});
   } catch {
     vaultKey = null;
     showToast('Device records locked','Family, scans and reminders cannot be saved. A reset password cannot open earlier device records.','!');
@@ -63,8 +65,10 @@ let revision = 0;
 async function saveHousehold() {
   const id = ++revision;
   try {
+    const owner = vaultId();
     const sealed = await seal(vaultKey,vaultSalt,household.people);
-    if (id === revision) localStorage.setItem(vaultId(),sealed);
+    if (!currentUser || owner !== vaultId()) return false;
+    if (id === revision) localStorage.setItem(owner,sealed);
   } catch {
     showToast('Not saved on device','Storage unavailable or full. Changes only last for this session.','!');
     return false;
@@ -86,6 +90,7 @@ function renderRecordCard() {
     field.classList.toggle('missing',!value);
   }
   $('#record-updated').textContent = p.syncPending === 'saving' ? translate('Saving…')
+    : p.syncPending === 'draft' ? tr('Draft on this device','इस डिवाइस पर ड्राफ़्ट','या डिव्हाइसवर मसुदा')
     : p.syncPending ? translate('Changes not saved. Try again.')
     : p.lastUpdatedAt ? translate('Updated')+' · '+new Date(p.lastUpdatedAt).toLocaleDateString(languageConfig[state.language].locale,{dateStyle:'medium'})
     : translate('Edit your profile to add health details.');
@@ -128,12 +133,17 @@ function refreshMember() {
   $('#symptom-details').value = '';
   state.selectedSymptoms.clear();
   $('#triage-result').hidden = true;
+  window.SunitaVoice?.stop();
+  $('#chat-input').value='';
   $('#chat-log').replaceChildren();
-  appendChat(tr('I can help with visits, records and reminders. I cannot give medical advice.','मैं मुलाकात, रिकॉर्ड और रिमाइंडर में मदद कर सकती हूँ। मैं चिकित्सा सलाह नहीं देती।','मी भेटी, नोंदी आणि आठवणींसाठी मदत करू शकते. मी वैद्यकीय सल्ला देऊ शकत नाही.'),'guide');
+  greetAssistant();
   renderSymptoms();
   updateProfileUI();
   renderMedicines();
   renderScans();
+}
+function greetAssistant(){
+  appendChat(tr('I can help with visits, records and reminders. I cannot give medical advice.','मैं मुलाकात, रिकॉर्ड और रिमाइंडर में मदद कर सकती हूँ। मैं चिकित्सा सलाह नहीं देती।','मी भेटी, नोंदी आणि आठवणींसाठी मदत करू शकते. मी वैद्यकीय सल्ला देऊ शकत नाही.'),'guide');
 }
 function switchMember(index) {
   if (!household.active) primaryProfile = state.profile;
@@ -142,7 +152,6 @@ function switchMember(index) {
   nextVisit = queueInfo = null;
   showPasses([]);
   $('#reminder').reset();
-  $('#chat-input').value='';
   $('#visit-status').textContent='';
   refreshMember();
   $('#care-dialog').close();
@@ -319,31 +328,43 @@ function summary() {
     nextVisit && [nextVisit.facility,nextVisit.date,nextVisit.slot,nextVisit.tokenNumber].join(' · '),
     new Date().toLocaleString(languageConfig[state.language].locale)].filter(Boolean).join('\n');
 }
-function passport(save) {
-  const d=panel(translate('Health records'),`<form class="care-form">
+function passport(save, passes = false) {
+  const title = passes ? tr('Offline passes','ऑफ़लाइन पास','ऑफलाइन पास') : translate('Health records');
+  const d=panel(title,`<form class="care-form">
     <p>${tr('One snapshot per device. Saving replaces the previous copy. Use a unique passphrase.','एक बार में एक प्रति। नई प्रति पुरानी को बदल देगी। अलग पासफ़्रेज़ चुनें।','एकच प्रत साठवता येते. नवीन प्रत जुनी बदलेल. वेगळा पासफ्रेज वापरा.')}</p>
-    <label>${tr('Passport passphrase','पासपोर्ट पासफ़्रेज़','पासपोर्ट पासफ्रेज')}<input type="password" name="secret" required minlength="12" autocomplete="off"></label>
-    <button class="btn btn--primary">${translate(save?'Save offline passport':'Open offline passport')}</button>
+    <label>${tr('Passphrase · 12+ characters','पासफ़्रेज़ · 12+ अक्षर','पासफ्रेज · 12+ अक्षरे')}<input type="password" name="secret" required minlength="12" autocomplete="off"></label>
+    <button class="btn btn--primary">${passes ? passLabel(save) : translate(save?'Save offline passport':'Open offline passport')}</button>
     <p role="status"></p></form>`);
-  $('form',d).onsubmit=async e=>{
+  const form=$('form',d);
+  form.onsubmit=async e=>{
     e.preventDefault();
     const password=e.target.secret.value;
+    $('button',form).disabled=true;
     try {
-      const id='gac-passport-v1';
+      const id=passes ? offlinePassKey : 'gac-passport-v1';
       if(save){
         const salt=randomBytes(16);
-        localStorage.setItem(id,await seal(await derive(password,salt),salt,summary()));
+        const snapshot = passes ? passSnapshot() : summary();
+        const encrypted = await seal(await derive(password,salt),salt,snapshot);
+        if (!d.open || !form.isConnected) return;
+        localStorage.setItem(id,encrypted);
+        renderOffline();
         d.close();
         showToast(translate('Saved on this device'),state.profile.name);
       }else{
         const entry=JSON.parse(localStorage.getItem(id));
         const value=await unseal(await derive(password,decode(entry.salt)),entry);
-        panel(translate('Health records'),'<pre></pre><button class="text-btn">'+translate('Remove')+'</button>');
-        $('pre',d).textContent=value;
-        $('.text-btn',d).onclick=()=>{localStorage.removeItem(id);d.close();};
+        if (!d.open || !form.isConnected) return;
+        panel(title,'<div class="offline-copy"></div><button class="text-btn">'+translate('Remove')+'</button>');
+        const copy=$('.offline-copy',d);
+        if (passes) renderPassSnapshot(copy,value);
+        else copy.appendChild(document.createElement('pre')).textContent=value;
+        $('.text-btn',d).onclick=()=>{localStorage.removeItem(id);renderOffline();d.close();};
       }
     }catch{
-      $('[role=status]',d).textContent=tr('Check your passphrase and device storage.','पासफ़्रेज़ और स्टोरेज जाँचें।','पासफ्रेज आणि स्टोरेज तपासा.');
+      $('[role=status]',form).textContent=tr('Check your passphrase and device storage.','पासफ़्रेज़ और स्टोरेज जाँचें।','पासफ्रेज आणि स्टोरेज तपासा.');
+    } finally {
+      $('button',form).disabled=false;
     }
   };
 }
@@ -384,17 +405,18 @@ async function addScan(e){
 function answerAssistant(message){
   const text=message.toLowerCase();
   let view='triage', response=tr('Prepare notes for your clinician. I cannot assess symptoms.','अपने डॉक्टर के लिए नोट बनाएँ। मैं लक्षणों का आकलन नहीं कर सकती।','डॉक्टरांसाठी नोंदी करा. मी लक्षणांचे मूल्यमापन करू शकत नाही.');
-  if(/book|visit|appointment|भेट|बुक|मुलाकात/.test(text)){
+  if(/\b(book|visits?|appointments?|phc)\b|भेट|बुक|मुलाकात|अपॉ[इई](ंट|न्ट|न्मेंट)/.test(text)){
     view='appointments';
     response=nextVisit ? [nextVisit.facility,nextVisit.date,nextVisit.slot].join(' · ') :
       tr('Choose a centre, date and time, then check your visit pass.','केंद्र, तारीख और समय चुनें, फिर टोकन देखें।','केंद्र, तारीख व वेळ निवडा आणि पास पाहा.');
-  }else if(/medicine|dose|दवा|औषध|remind/.test(text)){
+  }else if(/medicine|dose|दवा|औषध|remind|रिमाइंड|आठवण|गोळी/.test(text)){
     view='medicines';
     response=daily().map(r=>r.time+' '+r.name).join('\n') || tr('Copy reminders from your prescription.','पर्चे से रिमाइंडर जोड़ें।','चिठ्ठीवरून आठवणी जोडा.');
   }else if(/record|रिकॉर्ड|नोंदी|passport/.test(text)){
-    view='records';response=translate('Health records');
+    view='records';response=tr('Open Health records to view your summary or create a doctor QR code.','अपना सारांश देखने या डॉक्टर के लिए क्यूआर कोड बनाने के लिए स्वास्थ्य रिकॉर्ड खोलें।','तुमचा सारांश पाहण्यासाठी किंवा डॉक्टरांसाठी क्यूआर कोड तयार करण्यासाठी आरोग्य नोंदी उघडा.');
   }
   appendChat(response,'guide');
+  window.SunitaVoice?.reply();
   const b=document.createElement('button');
   b.className='care-row';b.textContent=translate(viewMeta[view][1])+' →';
   b.onclick=()=>{closeOverlay('assistant');navigate(view);};
@@ -415,29 +437,12 @@ function refreshLabels(){
     el.dataset.initialLabel ||= el.getAttribute('aria-label');
     el.setAttribute('aria-label',translate(el.dataset.initialLabel));
   });
-  $('#voice-controls').replaceChildren();
-  function voice(label,action){
-    const b=document.createElement('button');
-    b.className='text-btn'; b.textContent=label;b.onclick=action;
-    $('#voice-controls').append(b);
+  const log = $('#chat-log');
+  if (currentUser && log.childElementCount === 1 && log.firstElementChild.lang !== languageConfig[state.language].locale) {
+    log.replaceChildren();
+    greetAssistant();
   }
-  const Speech=window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(Speech)voice(tr('Dictate','बोलें','बोला'),()=>{
-    if(!confirm(tr('Your browser may send audio to its speech service. Continue?','ब्राउज़र ऑडियो भेज सकता है। जारी रखें?','ब्राउझर ऑडिओ पाठवू शकतो. पुढे जायचे?')))return;
-    const mic=new Speech();
-    mic.lang=languageConfig[state.language].locale;
-    mic.onresult=e=>{$('#chat-input').value=e.results[0][0].transcript;};
-    mic.onerror=()=>$('#chat-input').focus();
-    mic.onend=()=>$('#voice-controls').classList.remove('listening');
-    mic.start();
-    $('#voice-controls').classList.add('listening');
-  });
-  if(window.speechSynthesis)voice(tr('Read aloud','सुनें','ऐका'),()=>{
-    speechSynthesis.cancel();
-    const utterance=new SpeechSynthesisUtterance($$('.chat-message--guide').at(-1)?.textContent || '');
-    utterance.lang=languageConfig[state.language].locale;
-    speechSynthesis.speak(utterance);
-  });
+  window.SunitaVoice?.init();
 }
 function initCare(){
   document.documentElement.dataset.theme=localStorage.getItem('gac-theme') || '';

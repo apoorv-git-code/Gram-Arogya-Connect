@@ -58,7 +58,7 @@ test('concurrent slot collision is 409 and cancellation is scoped to patient',as
   await queue.bookAppointment(req,res,assert.fail);
   assert.equal(res.code,409);
   t.mock.method(Appointment,'findOneAndUpdate',async query => {
-    assert.deepEqual(query,{patientId:'p',tokenNumber:'test',status:'confirmed'});
+    assert.deepEqual(query,{patientId:'p',tokenNumber:'test',status:'confirmed',checkedInAt:null});
     return null;
   });
   await queue.cancelAppointment({...req,params:{tokenNumber:'test'}},res,assert.fail);

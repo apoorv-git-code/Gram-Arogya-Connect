@@ -7,6 +7,7 @@ const appointmentSchema = new Schema({
   partnerId:String,
   hospitalRef:{ciphertext:String,iv:String,authTag:String},
   linkedAt:Date,
+  checkedInAt:Date,
   facilityKey:{type:String,required:true},
   dependentName:{type:String,default:'',trim:true},
   date:{type:String,required:true},
@@ -16,6 +17,7 @@ const appointmentSchema = new Schema({
 },{timestamps:true});
 // Only dated visits occupy a slot. Legacy rows have no date.
 const active = {partialFilterExpression:{status:'confirmed',date:{$type:'string'}}};
+appointmentSchema.index({partnerId:1,date:1,slot:1},{partialFilterExpression:{partnerId:{$type:'string'}}});
 appointmentSchema.index({facilityKey:1,date:1,slot:1},{...active,unique:true});
 appointmentSchema.index({patientId:1,dependentName:1,date:1,slot:1},{...active,unique:true});
 module.exports=model('Appointment',appointmentSchema);

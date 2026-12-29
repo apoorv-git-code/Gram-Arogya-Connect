@@ -12,11 +12,12 @@ async function demo() {
   const db = await MongoMemoryServer.create({binary:{systemBinary},instance:{ip:'127.0.0.1'}});
   const key = randomBytes(32).toString('hex');
   const keyHash = createHash('sha256').update(key).digest('hex');
-  const url = 'http://127.0.0.1:4198';
+  const port = process.env.GAC_DEMO_PORT || '4198';
+  const url = 'http://127.0.0.1:' + port;
   const uri = db.getUri('dit_synthetic');
   const child = spawn(process.execPath,['src/server.js'],{
     cwd:path.join(__dirname,'..'),windowsHide:true,stdio:['inherit','pipe','inherit'],
-    env:{...process.env,PORT:'4198',NODE_ENV:'development',MONGODB_URI:uri,
+    env:{...process.env,PORT:port,NODE_ENV:'development',MONGODB_URI:uri,
       GAC_LOCAL_DEMO:'1',GAC_DEMO_QUEUE:path.join(db.instanceInfo.dbPath,'offline.json'),
       ENCRYPTION_KEY:randomBytes(32).toString('hex'),RESET_DEMO_CONSOLE:'true',
       GOOGLE_MAPS_EMBED_KEY:'',GOOGLE_MAPS_SERVER_KEY:'',SSL_KEY_PATH:'',SSL_CERT_PATH:'',

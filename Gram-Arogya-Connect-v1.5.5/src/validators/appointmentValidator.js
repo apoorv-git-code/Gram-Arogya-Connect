@@ -23,4 +23,4 @@ function validateAppointment(req, res, next) {
   req.body.dependentName = dependentName.trim();
   next();
 }
-module.exports = {validateAppointment, validDate, availableSlots, indiaClock};
+module.exports = {validateAppointment, validDate, availableSlots, indiaClock, slots};

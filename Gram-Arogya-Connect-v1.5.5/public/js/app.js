@@ -343,7 +343,7 @@ function openModal(name) {
 }
 
 function closeOverlay(name) {
-  if (name === 'assistant') { window.speechSynthesis?.cancel(); $('#assistant-drawer').hidden = true; }
+  if (name === 'assistant') { window.SunitaVoice?.stop(); $('#assistant-drawer').hidden = true; }
   else {
     const modal = $(`#${name}-modal`);
     if (modal) modal.hidden = true;
@@ -352,6 +352,7 @@ function closeOverlay(name) {
 }
 
 function closeAllOverlays() {
+  window.SunitaVoice?.stop();
   $$('.modal').forEach(modal => modal.hidden = true);
   $('#assistant-drawer').hidden = true;
   document.body.style.overflow = '';
@@ -359,7 +360,7 @@ function closeAllOverlays() {
 
 function openAssistant() {
   $('#assistant-drawer').hidden = false;
-  setTimeout(() => $('#chat-input').focus(), 100);
+  $('#chat-input').focus({preventScroll:true});
 }
 
 function renderSymptoms() {
@@ -491,20 +492,32 @@ async function saveProfile(event) {
   }
   const split = value => value.split(',').map(x => x.trim()).filter(Boolean);
   const {name, age, bloodGroup, village, primaryHealthCenter, conditions, allergies} = state.profile;
+  const owner = household.people[0];
   const body = {name, age:age ?? undefined, bloodGroup, village, primaryHealthCenter,
     chronicConditions:split(conditions), allergies:split(allergies)};
   try {
+    if (!navigator.onLine) throw Error();
     const response = await fetch('/api/v1/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const result = await response.json();
+    if (owner !== household?.people[0]) return;
     if (!response.ok || !result.success || response.status === 202) throw new Error('Profile sync failed');
     edited.syncPending = false;
     edited.lastUpdatedAt = result.data.lastUpdatedAt;
+    if (owner.draft) {
+      delete owner.draft;
+      await saveHousehold();
+    }
     updateProfileUI();
     showToast(translate('Profile updated'), name);
   } catch {
+    if (owner !== household?.people[0]) return;
     edited.syncPending = true;
+    if (vaultKey) {
+      owner.draft = {name, age, bloodGroup, village, conditions, allergies};
+      if (await saveHousehold()) edited.syncPending = 'draft';
+    }
     updateProfileUI();
-    showToast(translate('Profile not synced'), translate('Open profile and save again online.'), '!');
+    showToast(edited.syncPending === 'draft' ? translate('Saved on this device') : translate('Profile not synced'), translate('Open profile and save again online.'), '!');
   }
 }
 
@@ -556,6 +569,7 @@ async function ensureDoctorShareQr(force = false) {
 }
 
 function updateProfileUI() {
+  renderOffline();
   $$('[data-user-name]').forEach(item => item.textContent = state.profile.name);
   const initials = String(state.profile.name || currentUser?.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   $$('.sidebar .avatar, .avatar-button .avatar, .health-card .avatar').forEach(item => item.textContent = initials || 'U');
@@ -580,13 +594,14 @@ function sendChat(event) {
   if (!message) return;
   appendChat(message, 'user');
   input.value = '';
-  setTimeout(() => answerAssistant(message), 350);
+  answerAssistant(message);
 }
 
 function appendChat(message, role) {
   const log = $('#chat-log');
   const node = document.createElement('div');
   node.className = `chat-message chat-message--${role}`;
+  node.lang = languageConfig[state.language].locale;
   node.textContent = message;
   log.appendChild(node);
   log.scrollTop = log.scrollHeight;
@@ -643,7 +658,8 @@ function updateConnectionState() {
   const online = navigator.onLine;
   const pill = $('#connection-pill');
   pill.classList.toggle('is-offline', !online);
-  $('span', pill).textContent = online ? languageConfig[state.language].connected : languageConfig[state.language].offline;
+  $('span', pill).textContent = online ? languageConfig[state.language].connected : tr('Offline','ऑफ़लाइन','ऑफलाइन');
+  renderOffline();
 }
 
 let toastTimer;
@@ -692,6 +708,7 @@ async function initAccount() {
   const remembered = loadJSON('gac-login-hint', null);
   if (remembered?.loginId) $('#auth-login').value = remembered.loginId;
   $('#auth-remember').checked = Boolean(remembered?.loginId);
+  if (navigator.onLine === false) return showAuth();
   try {
     if (localStorage.getItem('gac-logout-pending') || sessionStorage.getItem('gac-logout-pending')) {
       await finishLogout();
@@ -722,6 +739,8 @@ async function finishLogout() {
 }
 function lockAccount() {
   closeAllOverlays();
+  $('#chat-input').value = '';
+  $('#chat-log').textContent = '';
   const dialog = $('#care-dialog');
   if (dialog.open) dialog.close();
   $('#toast').hidden = true;
@@ -780,7 +799,9 @@ function bindAccountUI(){
 function showAuth(){ $('#app').hidden=true; $('#auth-screen').hidden=false; document.body.style.overflow='hidden'; }
 function hideAuth(){ $('#app').hidden=false; $('#auth-screen').hidden=true; document.body.style.overflow=''; }
 async function submitAuth(event){
-  event.preventDefault(); const button=$('#auth-submit'); const error=$('#auth-error'); error.textContent=''; button.disabled=true;
+  event.preventDefault();
+  if (!navigator.onLine) return renderOffline();
+  const button=$('#auth-submit'); const error=$('#auth-error'); error.textContent=''; button.disabled=true;
   setPasswordVisibility(false);
   const body={loginId:$('#auth-login').value.trim(),password:$('#auth-password').value,remember:$('#auth-remember').checked};
   if(authMode==='register'){ body.name=$('#auth-name').value.trim(); body.role=document.querySelector('input[name="auth-role"]:checked')?.value||'patient'; }
