@@ -3,7 +3,7 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261229-3';
+const CACHE = PREFIX + 'shell-20261229-4';
 const ASSETS = new Set([
   '/index.html', '/manifest.webmanifest', '/socket.io/socket.io.js',
   '/css/app-icon.svg', '/css/village.svg', '/css/style.css', '/css/doctor.css', '/css/desk.css', '/js/desk.js',

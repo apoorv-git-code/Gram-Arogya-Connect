@@ -172,22 +172,26 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green-dark
   box-shadow: 0 0 0 3px #ffe7a688, 0 0 24px 6px #ffda854d;
 }
 .theme-sun:focus-visible { outline: 3px solid white; }
+:root:not(.low-data) .care-landscape:has(#theme-hint:not([hidden])) { background-image: url(village.svg#hint); }
 #theme-hint {
-  position: absolute; right: 52%; top: 31.2121%; transform: translate(-14px,-50%);
-  display: flex; align-items: center; width: min(210px, 48%); padding: 6px 0 6px 12px;
-  border-radius: 14px; background: #fff9e8; color: #153d35; pointer-events: auto;
-  box-shadow: 0 6px 18px #032e2940; font-size: .84rem; font-weight: 600; line-height: 1.35;
+  position: absolute; right: 55%; top: 26%; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: flex-end; width: min(230px, 51%);
+  color: #fff4cf; font-size: .86rem; font-weight: 600; line-height: 1.35;
+  text-shadow: 0 1px 3px #063d36; isolation: isolate;
 }
-#theme-hint::after {
-  content: ""; position: absolute; right: -6px; width: 12px; height: 12px;
-  transform: rotate(45deg); background: inherit;
+#theme-hint span { max-width: 13ch; text-wrap: balance; text-align: center; position: relative; }
+#theme-hint span::before {
+  content: ""; position: absolute; inset: -5px -6px; z-index: -1;
+  background: #094f46e6; filter: blur(5px); border-radius: 12px;
 }
-#theme-hint button { flex: 0 0 36px; min-height: 36px; font-size: 1.25rem; border-radius: 50%; }
-#theme-hint button:hover { background: #f6eaca; }
+#theme-hint svg { flex: 0 0 19%; margin-inline-start: 5px; transform: rotate(12deg); color: #ffda85; filter: drop-shadow(0 1px 2px #094f46); }
+#theme-hint button { flex: 0 0 32px; min-height: 36px; font-size: 1.15rem; border-radius: 50%; pointer-events: auto; }
+#theme-hint button:hover { background: #ffffff20; }
 .low-data .theme-scene { position: relative; width: 48px; height: 48px; margin-top: 12px; }
 .low-data .theme-sun { left: 50%; top: 50%; background: #ffda85; box-shadow: 0 0 0 4px #ffda8526; }
 .low-data #theme-hint { left: 60px; right: auto; top: 50%; transform: translateY(-50%); width: min(210px, 54vw); }
-.low-data #theme-hint::after { left: -6px; }
+.low-data #theme-hint { flex-direction: row-reverse; justify-content: flex-end; }
+.low-data #theme-hint svg { transform: scaleX(-1); margin-inline: 0 5px; }
 #next-care { max-width: 58%; }
 @media (min-width: 561px) {
   :root:not(.low-data) .care-landscape:has(#theme-hint:not([hidden])) #next-care { max-width: 52%; }

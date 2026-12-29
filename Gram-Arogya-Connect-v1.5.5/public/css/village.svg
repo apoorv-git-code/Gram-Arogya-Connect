@@ -13,7 +13,8 @@
  </defs>
  <circle cx="385" cy="103" r="97" fill="#ffde8d" opacity=".09"/>
  <circle cx="385" cy="103" r="72" fill="#ffda85"/>
- <path d="M155 80q12-3 21 7 2-14 14-18m25-33q12-2 20 10 3-12 15-15m-21 44q11-2 17 9 5-14 17-15" fill="none" stroke="#f4e9ba" stroke-linecap="round" stroke-width="3"/>
+ <style>#hint:target { display:none }</style>
+ <path id="hint" d="M155 80q12-3 21 7 2-14 14-18m25-33q12-2 20 10 3-12 15-15m-21 44q11-2 17 9 5-14 17-15" fill="none" stroke="#f4e9ba" stroke-linecap="round" stroke-width="3"/>
  <path fill="#76b49b" d="M0 191Q94 127 180 133T367 151Q408 135 477 101T600 88V330H0Z"/>
  <path fill="#499982" d="M0 180Q104 98 254 169T600 112V330H0Z"/>
  <path fill="#98bf7f" d="M0 216Q196 154 329 190T600 189V330H0Z"/>
