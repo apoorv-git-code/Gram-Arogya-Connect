@@ -7,21 +7,26 @@ const db = require('../config/db');
 const { scrypt } = require('./userAuthController');
 
 const lifetime = 10 * 60 * 1000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const demoKey = crypto.randomBytes(32);
 const limiter = max => rateLimit({
   windowMs: lifetime, max, standardHeaders: true, legacyHeaders: false,
   message: { success:false, message:'Too many attempts. Try again in ten minutes.' }
 });
 
-function settings() {
+function settings(loginId) {
   const env = process.env;
   if (env.NODE_ENV === 'development' && env.RESET_DEMO_CONSOLE === 'true') {
     return { demo:true, key:demoKey };
   }
+  const validKey = /^[a-f0-9]{64}$/i.test(env.RESET_HMAC_KEY || '');
+  if (!validKey) return null;
+  if (EMAIL_RE.test(loginId) && env.RESEND_API_KEY && env.RESET_FROM_EMAIL) {
+    return { provider:'resend', apiKey:env.RESEND_API_KEY, from:env.RESET_FROM_EMAIL, key:Buffer.from(env.RESET_HMAC_KEY,'hex') };
+  }
   const url = env.RESET_WEBHOOK_URL;
-  if (!URL.canParse(url) || new URL(url).protocol !== 'https:' ||
-      !env.RESET_WEBHOOK_TOKEN || !/^[a-f0-9]{64}$/i.test(env.RESET_HMAC_KEY || '')) return null;
-  return { url, token:env.RESET_WEBHOOK_TOKEN, key:Buffer.from(env.RESET_HMAC_KEY,'hex') };
+  if (!URL.canParse(url) || new URL(url).protocol !== 'https:' || !env.RESET_WEBHOOK_TOKEN) return null;
+  return { provider:'webhook', url, token:env.RESET_WEBHOOK_TOKEN, key:Buffer.from(env.RESET_HMAC_KEY,'hex') };
 }
 
 function digest(key, loginId, code) {
@@ -38,10 +43,14 @@ async function deliver(config, loginId, code) {
     console.info('[local demo] Password reset code', code);
     return;
   }
-  const result = await fetch(config.url, {
+  const isResend = config.provider === 'resend';
+  const result = await fetch(isResend ? 'https://api.resend.com/emails' : config.url, {
     method:'POST', redirect:'error', signal:AbortSignal.timeout(8000),
-    headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+config.token },
-    body:JSON.stringify({ loginId, code, expiresInSeconds:lifetime/1000 })
+    headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(isResend ? config.apiKey : config.token) },
+    body:JSON.stringify(isResend ? {
+      from:config.from, to:[loginId], subject:'Gram Arogya Connect password reset code',
+      text:`Your Gram Arogya Connect password reset code is ${code}. It expires in 10 minutes. If you did not request this, you can ignore this email.`
+    } : { loginId, code, expiresInSeconds:lifetime/1000 })
   });
   await result.body?.cancel();
   if (!result.ok) throw new Error('Delivery rejected');
@@ -65,19 +74,19 @@ async function issueCode(config, loginId) {
 }
 
 function requestCode(req,res) {
-  const config = settings();
-  if (!config || !db.isDbConnected()) return unavailable(res);
   const loginId = account(req.body);
-  if (!loginId) return res.status(400).json({success:false,message:'Enter your phone or email.'});
+  const config = settings(loginId);
+  if (!config || !db.isDbConnected()) return unavailable(res);
+  if (!loginId) return res.status(400).json({success:false,message:"Enter a phone or email."});
   // Respond before doing the account lookup so provider latency cannot reveal membership.
   res.status(202).json({ success:true, demo:Boolean(config.demo) });
   issueCode(config,loginId).catch(()=>console.error('[recovery] Could not issue or deliver a reset code.'));
 }
 
 async function resetPassword(req,res,next) {
-  const config = settings();
-  if (!config || !db.isDbConnected()) return unavailable(res);
   const loginId = account(req.body);
+  const config = settings(loginId);
+  if (!config || !db.isDbConnected()) return unavailable(res);
   const {code,password} = req.body || {};
   const invalid = () => res.status(400).json({ success:false, message:'Invalid or expired code.' });
   if (!loginId || typeof code !== 'string' || !/^\d{8}$/.test(code)) return invalid();

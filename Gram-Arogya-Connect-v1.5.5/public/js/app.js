@@ -630,6 +630,7 @@ function applyLanguage(language) {
   renderDates();
   renderMedicines();
   refreshLabels();
+  setPasswordVisibility($('#auth-password').type === 'text');
   if (currentUser) { applyUserLocation(); fetchQueue(); }
   updateConnectionState();
   updateProfileUI();
@@ -764,7 +765,10 @@ function bindAccountUI(){
   });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   $('#auth-form')?.addEventListener('submit', submitAuth);
+  $('#auth-password-toggle').onclick = () => setPasswordVisibility($('#auth-password').type === 'password');
+  $('#auth-forgot').addEventListener('click', () => setPasswordVisibility(false));
   $('#auth-switch').addEventListener('click', () => {
+    setPasswordVisibility(false);
     authMode = authMode === 'login' ? 'register' : 'login';
     $('#auth-error').textContent = '';
     refreshLabels();
@@ -777,6 +781,7 @@ function showAuth(){ $('#app').hidden=true; $('#auth-screen').hidden=false; docu
 function hideAuth(){ $('#app').hidden=false; $('#auth-screen').hidden=true; document.body.style.overflow=''; }
 async function submitAuth(event){
   event.preventDefault(); const button=$('#auth-submit'); const error=$('#auth-error'); error.textContent=''; button.disabled=true;
+  setPasswordVisibility(false);
   const body={loginId:$('#auth-login').value.trim(),password:$('#auth-password').value,remember:$('#auth-remember').checked};
   if(authMode==='register'){ body.name=$('#auth-name').value.trim(); body.role=document.querySelector('input[name="auth-role"]:checked')?.value||'patient'; }
   try{
@@ -801,3 +806,13 @@ async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{cr
 function detectAndSuggestPhc() { return searchFacilities(); }
 function applyUserLocation() { updateVisitFacility(currentUser?.selectedPhc); }
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+function setPasswordVisibility(visible) {
+  const button = $('#auth-password-toggle');
+  $('#auth-password').type = visible ? 'text' : 'password';
+  const label = visible ? tr('Hide password','पासवर्ड छिपाएँ','पासवर्ड लपवा')
+    : tr('Show password','पासवर्ड दिखाएँ','पासवर्ड दाखवा');
+  button.setAttribute('aria-pressed',String(visible));
+  button.setAttribute('aria-label',label);
+  button.title = label;
+}

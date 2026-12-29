@@ -16,6 +16,19 @@ RESET_DEMO_CONSOLE=true
 
 Keep the demo server private. Anyone who can read the terminal can use a demo code. Leave `RESET_DEMO_CONSOLE=false` outside this demo.
 
+
+## Direct email delivery with Resend
+
+When configured, Resend handles email accounts. Phone recovery still uses the SMS webhook. Existing login IDs and Remember Me sessions remain supported. The server can send the 8-digit reset code directly through Resend. Configure these server environment variables:
+
+```dotenv
+RESET_HMAC_KEY=<64-character random hex key>
+RESEND_API_KEY=<your Resend API key>
+RESET_FROM_EMAIL=<verified sender, for example Gram Arogya <noreply@yourdomain.com>>
+```
+
+Generate `RESET_HMAC_KEY` once with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The sender/domain must be verified with the email provider. Keep all three values server-side and never commit them. Codes expire after ten minutes.
+
 ## Connecting a delivery service
 
 Configure a trusted messaging gateway on the server. Recovery returns HTTP 503 without a configured delivery route or a database connection.

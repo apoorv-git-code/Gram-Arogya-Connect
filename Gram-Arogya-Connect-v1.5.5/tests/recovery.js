@@ -84,3 +84,29 @@ test('delivery stays out of responses, invalid codes fail, valid code rotates cr
   assert.equal(updated.passwordHash,await scrypt(password,updated.passwordSalt));
   assert.equal(await reset(code),400);
 });
+
+test('Resend delivers only to the email account while phone recovery uses the webhook', async t => {
+  const previous = {...process.env};
+  t.after(()=>{ process.env = previous; });
+  Object.assign(process.env,{NODE_ENV:'production', RESET_HMAC_KEY:'ab'.repeat(32),
+    RESEND_API_KEY:'test-only', RESET_FROM_EMAIL:'sender@example.test',
+    RESET_WEBHOOK_URL:'https://notify.example.test/reset', RESET_WEBHOOK_TOKEN:'example'});
+  t.mock.method(db,'isDbConnected',()=>true);
+  t.mock.method(User,'updateOne',async()=>({modifiedCount:1}));
+  const calls=[];
+  t.mock.method(global,'fetch',async (url,options)=>{
+    calls.push([url,JSON.parse(options.body)]);
+    return new Response(null,{status:204});
+  });
+  for (const id of [loginId,'9999999999']) {
+    const res=response();
+    recovery.requestCode({body:{loginId:id}},res);
+    assert.equal(res.statusCode,202);
+  }
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls[0][0],'https://api.resend.com/emails');
+  assert.deepEqual(calls[0][1].to,[loginId]);
+  assert.match(calls[0][1].text,/\d{8}/);
+  assert.equal(calls[1][0],process.env.RESET_WEBHOOK_URL);
+  assert.equal(calls[1][1].loginId,'9999999999');
+});
