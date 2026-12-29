@@ -99,6 +99,7 @@ const phraseBook = {
   'Namaste, I’m Sunita Tai.': ['नमस्ते, मैं सुनीता ताई हूँ।', 'नमस्कार, मी सुनीता ताई.'],
   'Ask me about symptoms, medicines, schemes, or your next PHC visit.': ['मुझसे लक्षण, दवाइयाँ, योजनाएँ या अगली PHC यात्रा के बारे में पूछें।', 'लक्षणे, औषधे, योजना किंवा पुढील PHC भेटीबद्दल मला विचारा.'],
   'Ask Sunita Tai': ['सुनीता ताई से पूछें', 'सुनीता ताईंना विचारा'],
+  'App help only · No medical advice': ['सिर्फ़ ऐप में मदद · डॉक्टरी सलाह नहीं', 'फक्त ॲपसाठी मदत · वैद्यकीय सल्ला नाही'],
   'GUIDED CHECK': ['मार्गदर्शित जाँच', 'मार्गदर्शित तपासणी'],
   'How are you feeling today?': ['आज आप कैसा महसूस कर रहे हैं?', 'आज तुम्हाला कसे वाटत आहे?'],
   'Select everything you feel. This helps your care team understand what you need.': ['जो भी महसूस हो रहा है, उसे चुनें। इससे देखभाल टीम आपकी जरूरत समझेगी।', 'तुम्हाला जे काही जाणवते ते निवडा. यामुळे आरोग्य टीमला तुमची गरज समजेल.'],
@@ -826,7 +827,7 @@ async function submitAuth(event){
 async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{credentials:'same-origin'});if(!r.ok)return;const p=await r.json();if(p.data){state.profile={...state.profile,...p.data,conditions:Array.isArray(p.data.chronicConditions)?p.data.chronicConditions.join(', '):(p.data.conditions||state.profile.conditions),allergies:Array.isArray(p.data.allergies)?p.data.allergies.join(', '):(p.data.allergies||state.profile.allergies)};updateProfileUI();}}catch{}}
 function detectAndSuggestPhc() { return searchFacilities(); }
 function applyUserLocation() { updateVisitFacility(currentUser?.selectedPhc); }
-if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));
 
 function setPasswordVisibility(visible) {
   const button = $('#auth-password-toggle');

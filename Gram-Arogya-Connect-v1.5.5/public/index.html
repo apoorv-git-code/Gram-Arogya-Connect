@@ -331,12 +331,14 @@
       <small id="sos-sent" hidden>If the dialler did not open, dial 112 directly.</small>
     </div>
   </div>
-  <div id="assistant-drawer" class="assistant-drawer" hidden><div class="assistant-drawer__header"><div class="assistant-avatar assistant-avatar--small"><img src="/images/sunita-tai.webp" alt=""></div><div><strong>Sunita Tai</strong><small><i></i> Village health guide</small></div><button class="close-button" data-close="assistant">×</button></div><div id="chat-log" class="chat-log"><div class="chat-message chat-message--guide">Namaste! How can I help you today? I can guide you through this app. I cannot give medical advice.</div></div><div class="suggestion-chips"><button>Health records</button><button>Book a PHC visit</button><button>Medicine reminder</button></div><div id="voice-controls" class="care-controls"></div><form id="chat-form" class="chat-form"><input id="chat-input" aria-label="Message Sunita Tai" placeholder="Type your question…"><button aria-label="Send message">→</button></form></div>
+  <div id="assistant-drawer" class="assistant-drawer" hidden><div class="assistant-drawer__header"><div class="assistant-avatar assistant-avatar--small"><img src="/images/sunita-tai.webp" alt=""></div><div><strong>Sunita Tai</strong><small><i></i> App help only · No medical advice</small></div><button class="close-button" data-close="assistant">×</button></div><div id="chat-log" class="chat-log"></div><div class="suggestion-chips"><button>Health records</button><button>Book a PHC visit</button><button>Medicine reminder</button></div><div id="voice-controls" class="care-controls"></div><form id="chat-form" class="chat-form"><input id="chat-input" aria-label="Message Sunita Tai" placeholder="Type your question…"><button aria-label="Send message">→</button></form></div>
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-icon">✓</span><p><strong id="toast-title">Saved</strong><small id="toast-message">Your changes were saved.</small></p></div>
   <dialog id="care-dialog"></dialog><div id="print-sheet"></div>
   <script src="/socket.io/socket.io.js"></script>
 <script src="/js/visits.js"></script>
 <script src="/js/worker.js"></script>
+<script src="/js/phrases.js"></script>
+<script src="/js/local-audio.js"></script>
 <script src="/js/voice.js"></script>
 <script src="/js/app.js"></script>
 <script src="/js/care.js"></script>

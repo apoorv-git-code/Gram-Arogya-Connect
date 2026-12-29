@@ -143,7 +143,7 @@ function refreshMember() {
   renderScans();
 }
 function greetAssistant(){
-  appendChat(tr('I can help with visits, records and reminders. I cannot give medical advice.','मैं मुलाकात, रिकॉर्ड और रिमाइंडर में मदद कर सकती हूँ। मैं चिकित्सा सलाह नहीं देती।','मी भेटी, नोंदी आणि आठवणींसाठी मदत करू शकते. मी वैद्यकीय सल्ला देऊ शकत नाही.'),'guide');
+  appendChat(SunitaPhrases.texts[state.language].greeting,'guide');
 }
 function switchMember(index) {
   if (!household.active) primaryProfile = state.profile;
@@ -404,19 +404,24 @@ async function addScan(e){
 }
 function answerAssistant(message){
   const text=message.toLowerCase();
-  let view='triage', response=tr('Prepare notes for your clinician. I cannot assess symptoms.','अपने डॉक्टर के लिए नोट बनाएँ। मैं लक्षणों का आकलन नहीं कर सकती।','डॉक्टरांसाठी नोंदी करा. मी लक्षणांचे मूल्यमापन करू शकत नाही.');
+  const phrases=SunitaPhrases.texts[state.language];
+  let view='triage', response=phrases.fallback;
   if(/\b(book|visits?|appointments?|phc)\b|भेट|बुक|मुलाकात|अपॉ[इई](ंट|न्ट|न्मेंट)/.test(text)){
     view='appointments';
-    response=nextVisit ? [nextVisit.facility,nextVisit.date,nextVisit.slot].join(' · ') :
-      tr('Choose a centre, date and time, then check your visit pass.','केंद्र, तारीख और समय चुनें, फिर टोकन देखें।','केंद्र, तारीख व वेळ निवडा आणि पास पाहा.');
-  }else if(/medicine|dose|दवा|औषध|remind|रिमाइंड|आठवण|गोळी/.test(text)){
+    response=nextVisit ? [nextVisit.facility,nextVisit.date,nextVisit.slot].join(' · ') : phrases.booking;
+  }else if(/medicine|dose|दवा|औषध|remind|रिमाइंड|रिमाइन्ड|आठवण|गोळी/.test(text)){
     view='medicines';
-    response=daily().map(r=>r.time+' '+r.name).join('\n') || tr('Copy reminders from your prescription.','पर्चे से रिमाइंडर जोड़ें।','चिठ्ठीवरून आठवणी जोडा.');
-  }else if(/record|रिकॉर्ड|नोंदी|passport/.test(text)){
-    view='records';response=tr('Open Health records to view your summary or create a doctor QR code.','अपना सारांश देखने या डॉक्टर के लिए क्यूआर कोड बनाने के लिए स्वास्थ्य रिकॉर्ड खोलें।','तुमचा सारांश पाहण्यासाठी किंवा डॉक्टरांसाठी क्यूआर कोड तयार करण्यासाठी आरोग्य नोंदी उघडा.');
+    response=daily().map(r=>r.time+' '+r.name).join('\n') || phrases.reminders;
+  }else if(/record|रिकॉर्ड|रेकॉर्ड|नोंदी|passport|पासपोर्ट/.test(text)){
+    view='records';
+    response=phrases.records;
+  }else if(/^(hello|hi|namaste|नमस्ते|नमस्कार|हैलो|हॅलो)[.!?।\s]*$/.test(text.trim())){
+    view=null;
+    response=phrases.greeting;
   }
   appendChat(response,'guide');
   window.SunitaVoice?.reply();
+  if (!view) return;
   const b=document.createElement('button');
   b.className='care-row';b.textContent=translate(viewMeta[view][1])+' →';
   b.onclick=()=>{closeOverlay('assistant');navigate(view);};

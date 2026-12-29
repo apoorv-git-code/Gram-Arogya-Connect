@@ -50,6 +50,9 @@ app.use(['/doctor', '/doctor.html','/api'], (req,res,next) => {
   res.set('Referrer-Policy','no-referrer');
   next();
 });
+if (process.env.GAC_LOCAL_DEMO === '1') {
+  app.use('/voice-preview', express.static(path.join(__dirname, '../.qa/voice-preview')));
+}
 app.use(express.static(publicDir, { extensions: ['html'], maxAge: staticMaxAge, etag: true }));
 app.use('/api/v1', apiRoutes);
 

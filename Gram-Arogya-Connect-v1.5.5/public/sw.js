@@ -3,14 +3,17 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261229-10';
+const CACHE = PREFIX + 'shell-20261229-12';
+importScripts('/js/phrases.js');
+const CLIPS = new Set(self.SunitaPhrases.urls.filter(path =>
+  /^\/audio\/sunita\/(en|hi|mr)\/[a-z0-9_-]+\.mp3$/i.test(path)));
 const ASSETS = new Set([
   '/index.html', '/manifest.webmanifest', '/socket.io/socket.io.js',
   '/css/app-icon.svg', '/css/village.svg', '/css/style.css', '/css/doctor.css', '/css/desk.css', '/js/desk.js',
   '/css/visits.css', '/css/worker.css', '/css/care.css',
   '/js/app.js', '/js/doctor.js', '/js/visits.js', '/js/worker.js',
   '/js/care.js', '/js/locales.js', '/js/recovery.js',
-  '/css/voice.css', '/js/voice.js', '/css/offline.css', '/js/offline.js',
+  '/css/voice.css', '/js/phrases.js', '/js/local-audio.js', '/js/voice.js', '/css/offline.css', '/js/offline.js',
   '/images/sunita-tai.webp', '/images/gram-arogya-connect-logo.png'
 ]);
 
@@ -32,6 +35,17 @@ async function installShell() {
     await caches.delete(CACHE);
     throw error;
   }
+  // Only public, fixed phrases are eligible. Keep the shell usable if a clip
+  // is unavailable, the connection is slow or the device runs out of space.
+  await Promise.allSettled([...CLIPS].map(async path => {
+    const response = await fetch(path, {
+      cache:'reload', credentials:'omit', referrer:'', signal:AbortSignal.timeout(12000)
+    });
+    if (response.status === 200 && !response.redirected &&
+        /^audio\/mpeg\b/i.test(response.headers.get('content-type') || '')) {
+      await cache.put(path, response);
+    }
+  }));
 }
 
 self.addEventListener('install', event => event.waitUntil(installShell()));
@@ -51,6 +65,30 @@ async function readShell(path, request) {
   return response || fetch(request);
 }
 
+// Audio elements often seek with Range, even for the first play. Cache one
+// complete file, then slice the requested bytes without buffering them in JS.
+async function readClip(path, request) {
+  const cache = await caches.open(CACHE);
+  const response = await cache.match(path);
+  if (!response) return fetch(request);
+  const range = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.get('Range') || '');
+  if (!range || !(range[1] || range[2])) return response;
+  const blob = await response.blob();
+  const size = blob.size;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start > end) {
+    return new Response(null, {status:416, headers:{'Content-Range':'bytes */' + size}});
+  }
+  return new Response(blob.slice(start, end + 1, blob.type), {
+    status:206, headers:{
+      'Accept-Ranges':'bytes',
+      'Content-Range':`bytes ${start}-${end}/${size}`,
+      'Content-Length':String(end - start + 1)
+    }
+  });
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -63,6 +101,10 @@ self.addEventListener('fetch', event => {
     if (path === '/' || path === '/index.html') {
       event.respondWith(readShell('/index.html', request));
     }
+    return;
+  }
+  if (!url.search && CLIPS.has(path)) {
+    event.respondWith(readClip(path, request));
     return;
   }
   if (path === '/index.html' || !ASSETS.has(path)) return;

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunita Tai · Voice preview</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/voice.css">
+<link rel="stylesheet" href="preview.css">
+</head>
+<body>
+<main>
+  <header><a href="/"><img src="/images/gram-arogya-connect-logo.png" width="42" alt="">Gram Arogya Connect</a><button id="theme" class="btn btn--quiet">Dark mode</button></header>
+  <section class="care-landscape"><div><small>LOCAL PREVIEW</small><h1>Sunita Tai</h1><p>Listen to the same reply in three languages.</p></div></section>
+  <div class="layout">
+    <section class="panel">
+      <h2>Choose a reply</h2>
+      <div id="options"></div>
+      <p id="count"></p>
+    </section>
+    <section class="panel" id="assistant-drawer">
+      <div id="languages" role="group" aria-label="Language"></div>
+      <div class="speaker"><img src="/images/sunita-tai.webp" alt="" width="74" height="74"><div><strong>Sunita Tai</strong><p id="source"></p></div></div>
+      <div id="chat-log"><div class="chat-message--guide"></div></div>
+      <div id="voice-controls"></div>
+      <input hidden id="chat-input"><button class="close-button" hidden></button>
+      <details><summary>Try a human recording</summary>
+      <p>Record the sentence above or choose a file. Use a consenting speaker and leave out personal details. The clip stays in this browser and replaces this line in the local app after a reload.</p>
+      <div class="actions"><button id="record" class="btn btn--quiet">Record</button><label class="btn btn--quiet">Choose audio<input type="file" id="file" class="sr-only" accept="audio/*"></label><button id="remove" class="text-btn">Remove</button><a id="save" hidden>Download</a></div>
+      <p id="feedback" role="status"></p>
+      </details>
+    </section>
+  </div>
+</main>
+<script src="/js/phrases.js"></script>
+<script src="/js/local-audio.js"></script>
+<script src="/js/voice.js"></script>
+<script src="preview.js"></script>
+</body>
+</html>

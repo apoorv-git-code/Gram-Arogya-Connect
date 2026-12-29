@@ -11,7 +11,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const origin = 'https://app.example';
 const old = 'gram-arogya-v1.5.8-qr-render2';
 
-function worker(brokenAsset) {
+function worker(brokenAsset, withClips = false) {
   const handlers = {};
   const stores = new Map([[old, new Map()], ['other-app', new Map()]]);
   let claimed = false;
@@ -39,9 +39,25 @@ function worker(brokenAsset) {
     assert.equal(options.cache, 'reload');
     assert.equal(options.referrer, '');
     const html = asset === brokenAsset || asset === '/index.html';
+    if (!html && asset.startsWith('/audio/')) {
+      if (!withClips) throw Error('Audio unavailable');
+      return new Response('0123456789', {headers:{'content-type':'audio/mpeg'}});
+    }
     return new Response(asset, { headers: { 'content-type': html ? 'text/html; charset=utf-8' : 'application/octet-stream' } });
   }
-  vm.runInNewContext(read('sw.js'), { self, URL, caches, fetch });
+  const context = vm.createContext(Object.assign(self, {
+    self, URL, caches, fetch, Response, AbortSignal,
+    importScripts(file) {
+      vm.runInContext(read(file),context);
+      // Test caching independently of the recordings available in this checkout.
+      if (file === '/js/phrases.js') {
+        const urls = withClips ? ['en','hi','mr'].flatMap(lang =>
+          ['greeting','booking'].map(id => `/audio/sunita/${lang}/${id}.mp3`)) : [];
+        self.SunitaPhrases = {urls};
+      }
+    }
+  }));
+  vm.runInContext(read('sw.js'), context);
   return {
     stores,
     claimed: () => claimed,
@@ -52,9 +68,9 @@ function worker(brokenAsset) {
       assert.ok(promise);
       return promise;
     },
-    request(asset, mode = 'cors', method = 'GET') {
+    request(asset, mode = 'cors', method = 'GET', headers = {}) {
       let promise;
-      const request = { url: new URL(asset, origin).href, mode, method };
+      const request = { url: new URL(asset, origin).href, mode, method, headers:new Headers(headers) };
       handlers.fetch({ request, respondWith(value) { promise = value; } });
       return promise;
     }
@@ -100,6 +116,7 @@ test('only shell navigation and static assets work from cache, including version
   }
   assert.equal(sw.request('/'), undefined);
   assert.equal(sw.request('/index.html'), undefined);
+  assert.equal(sw.request('/audio/sunita/en/greeting.mp3'), undefined);
   assert.equal(sw.request('/js/app.js', 'cors', 'POST'), undefined);
 });
 
@@ -107,6 +124,47 @@ test('a missing script served as SPA HTML cannot replace a working revision', as
   const sw = worker('/js/care.js');
   await assert.rejects(sw.phase('install'), /Unavailable shell asset/);
   assert.deepEqual([...sw.stores.keys()], [old, 'other-app']);
+});
+
+test('offline speech uses only fixed public phrases and skips missing clips served as HTML', async () => {
+  const missing = '/audio/sunita/mr/greeting.mp3';
+  const sw = worker(missing, true);
+  await sw.phase('install');
+  sw.offline();
+  assert.equal(await (await sw.request('/js/phrases.js')).text(), '/js/phrases.js');
+  await assert.rejects(sw.request(missing), /offline/);
+  for (const lang of ['en','hi','mr']) {
+    const clip = '/audio/sunita/' + lang + '/booking.mp3';
+    assert.equal(await (await sw.request(clip)).text(), '0123456789');
+    assert.equal(sw.request(clip + '?patientId=secret'), undefined);
+    assert.equal(sw.request(clip, 'navigate'), undefined);
+    assert.equal(sw.request('https://other.example' + clip), undefined);
+  }
+  assert.equal(sw.request('/audio/sunita/en/private.mp3'), undefined);
+});
+
+test('offline audio seeks return partial content without storing partial responses', async () => {
+  const sw = worker(undefined, true);
+  await sw.phase('install');
+  sw.offline();
+  const path = '/audio/sunita/hi/greeting.mp3';
+  const seek = range => sw.request(path,'no-cors','GET',{Range:'bytes=' + range});
+  for (const [range, bytes, positions] of [
+    ['0-1','01','0-1'], ['7-','789','7-9'], ['-4','6789','6-9'], ['8-25','89','8-9']
+  ]) {
+    const response = await seek(range);
+    assert.equal(response.status,206);
+    assert.equal(response.headers.get('content-type'),'audio/mpeg');
+    assert.equal(response.headers.get('content-range'),'bytes ' + positions + '/10');
+    assert.equal(response.headers.get('content-length'),String(bytes.length));
+    assert.equal(await response.text(),bytes);
+  }
+  for (const range of ['10-', '5-1', '-0']) {
+    const response = await seek(range);
+    assert.equal(response.status,416);
+    assert.equal(response.headers.get('content-range'),'bytes */10');
+  }
+  assert.equal(await (await sw.request(path)).text(), '0123456789');
 });
 
 test('an encrypted offline pass retains the QR and excludes medical and desk data', async () => {
