@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "mongodb-memory-server-core": "^12.1.0",
+    "playwright-core": "^1.66.1"
+  }
+}

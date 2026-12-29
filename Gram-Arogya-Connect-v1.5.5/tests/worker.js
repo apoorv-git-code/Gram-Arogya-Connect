@@ -9,6 +9,7 @@ const User = require('../src/models/User');
 const { Profile, toPlainProfile } = require('../src/models/Profile');
 const { AshaSyncRecord, toPlainRecord } = require('../src/models/AshaSyncRecord');
 const asha = require('../src/controllers/ashaController');
+const { review } = require('../scripts/asha');
 const sync = require('../src/controllers/syncController');
 const profiles = require('../src/controllers/authController');
 const userAuth = require('../src/controllers/userAuthController');
@@ -48,6 +49,48 @@ async function test() {
     ashaVerified: true, assignedWorkerId: 'worker-1'
   });
   assert.equal(registration.payload.data.ashaVerified, false);
+
+  const applicant = { ...user, _id: '1', ashaVerified: false };
+  const codes = { staffCode: 'as-42', facilityCode: 'phc-07', status: 'verified', ashaVerified: true };
+  assert.equal((await call(asha.apply, user, codes)).statusCode, 403);
+  assert.equal((await call(asha.apply, { ...applicant, role: 'patient' }, codes)).statusCode, 403);
+  assert.equal((await call(asha.apply, applicant, { ...codes, staffCode: {} })).statusCode, 400);
+  let update;
+  User.updateOne = async (filter, changes) => {
+    assert.equal(filter._id, applicant._id);
+    assert.equal(filter.role, 'asha');
+    assert.deepEqual(filter['ashaApplication.status'], { $in: [null, 'rejected', 'revoked'] });
+    update = changes;
+    return { matchedCount: 1 };
+  };
+  const application = (await call(asha.apply, applicant, codes)).payload.data;
+  assert.deepEqual(update, { $set: { ashaApplication: application } });
+  assert.equal(application.status, 'pending');
+  assert.equal(application.staffCode, 'AS-42');
+  assert.equal(application.facilityCode, 'PHC-07');
+  assert.match(application.reference, /^[A-F0-9]{12}$/);
+  User.updateOne = async () => ({ matchedCount: 0 });
+  assert.equal((await call(asha.apply, applicant, codes)).statusCode, 409);
+  User.findOne = filter => ({ select() { return this; }, async lean() {
+    return filter.ashaVerified || filter['ashaApplication.reference'] === application.reference
+      ? { ashaApplication: application } : null;
+  } });
+  await assert.rejects(review('verify', user.patientId, 'lead', 'BAD'), /REFERENCE/);
+  User.exists = async () => true;
+  await assert.rejects(review('verify', user.patientId, 'lead', application.reference), /assignments/);
+  User.exists = async () => false;
+  for (const action of ['verify', 'reject', 'revoke']) {
+    User.updateOne = async (filter, changes) => {
+      assert.equal(filter['ashaApplication.reference'], application.reference);
+      assert.equal(filter.ashaVerified, action === 'revoke');
+      if (action !== 'revoke') assert.equal(filter['ashaApplication.status'], 'pending');
+      assert.equal(changes.$set.ashaVerified, action === 'verify');
+      assert.equal(changes.$set.sessionTokenHash, null);
+      assert.equal(changes.$push.ashaReviews.reviewer, 'lead');
+      return { matchedCount: 1 };
+    };
+    await review(action, user.patientId, 'lead', application.reference);
+  }
 
   const assignmentId = crypto.randomUUID();
   const patient = { name: 'Patient', patientId: 'patient-2', assignmentId };

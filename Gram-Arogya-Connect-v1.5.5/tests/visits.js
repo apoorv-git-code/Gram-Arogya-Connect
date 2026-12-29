@@ -65,12 +65,72 @@ test('concurrent slot collision is 409 and cancellation is scoped to patient',as
   assert.equal(res.code,404);
 });
 
-test('nearby results sort by distance without external requests',async t => {
-  t.mock.method(global,'fetch',async () => ({ok:true,json:async()=>({elements:[1,0].map(lat=>({id:lat,type:'node',tags:{name:'Clinic'},lat,lon:0}))})}));
+function setMapsKey(t,value) {
+  const original = process.env.GOOGLE_MAPS_SERVER_KEY;
+  t.after(() => {
+    if (original === undefined) delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    else process.env.GOOGLE_MAPS_SERVER_KEY = original;
+  });
+  process.env.GOOGLE_MAPS_SERVER_KEY = value;
+}
+
+function place(id,name,latitude,longitude) {
+  return {id,displayName:{text:name},location:{latitude,longitude}};
+}
+
+test('Google Places nearby sends a server key and sorts named facilities by distance',async t => {
+  setMapsKey(t,'mock-secret');
+  const mock = t.mock.method(global,'fetch',async () => ({ok:true,json:async()=>({places:[
+    place('far','Hospital',1,0), place('near','Clinic',0,0), {id:'missing'}
+  ]})}));
   const res = response();
   await nearby({query:{lat:'0',lng:'0'}},res);
-  assert.equal(res.payload.data[0].distanceKm,0);
+  const [url,options] = mock.mock.calls[0].arguments;
+  assert.equal(url,'https://places.googleapis.com/v1/places:searchNearby');
+  assert.equal(options.headers['X-Goog-Api-Key'],'mock-secret');
+  assert.equal(options.method,'POST');
+  assert.match(options.headers['X-Goog-FieldMask'],/places.location/);
+  assert.equal(res.payload.data.length,2);
+  assert.deepEqual(res.payload.data[0],{id:'google-near',name:'Clinic',lat:0,lng:0,distanceKm:0});
   assert.ok(res.payload.data[1].distanceKm > 110);
+  assert.ok(!JSON.stringify(res.payload).includes('mock-secret'));
+});
+
+test('Google text search resolves a town before nearby search',async t => {
+  setMapsKey(t,'mock-secret');
+  const mock = t.mock.method(global,'fetch',async url => ({ok:true,json:async()=>url.endsWith('searchText')
+    ? {places:[place('origin','Pune',18.5,73.9)]} : {}}));
+  const res = response();
+  await nearby({query:{q:'Pune'}},res);
+  assert.equal(mock.mock.calls.length,2);
+  assert.equal(mock.mock.calls[0].arguments[0],'https://places.googleapis.com/v1/places:searchText');
+  const body = JSON.parse(mock.mock.calls[1].arguments[1].body);
+  assert.deepEqual(body.locationRestriction.circle.center,{latitude:18.5,longitude:73.9});
+  assert.equal(res.payload.place,'Pune');
+  assert.deepEqual(res.payload.data,[]);
+});
+
+test('unconfigured Google Places and invalid coordinates make no network calls',async t => {
+  setMapsKey(t,' ');
+  const mock = t.mock.method(global,'fetch',async () => {});
+  const res = response();
+  await nearby({query:{q:'Pune'}},res);
+  assert.equal(res.code,503);
+  assert.match(res.payload.message,/GOOGLE_MAPS_SERVER_KEY/);
+  process.env.GOOGLE_MAPS_SERVER_KEY = 'mock-secret';
+  await nearby({query:{lat:'0bad',lng:'1'}},res);
+  assert.equal(res.code,400);
+  assert.equal(mock.mock.calls.length,0);
+});
+
+test('Google failure is reported without a fallback or provider details',async t => {
+  setMapsKey(t,'mock-secret');
+  const mock = t.mock.method(global,'fetch',async () => ({ok:false,status:403}));
+  const res = response();
+  await nearby({query:{q:'Pune'}},res);
+  assert.equal(res.code,502);
+  assert.equal(mock.mock.calls.length,1);
+  assert.deepEqual(res.payload.data,[]);
 });
 
 test('no dispatch integration never returns a success or ETA',() => {

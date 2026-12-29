@@ -75,7 +75,7 @@ connectDb();
 offlineQueue.startAutoDrain();
 
 const port = Number(process.env.PORT) || 4000;
-server.listen(port, () => {
+server.listen(port, process.env.GAC_LOCAL_DEMO === '1' ? '127.0.0.1' : undefined, () => {
   const protocol = httpsOptions ? 'https' : 'http';
   console.log(`Gram Arogya Connect is ready at ${protocol}://localhost:${port}`);
 });

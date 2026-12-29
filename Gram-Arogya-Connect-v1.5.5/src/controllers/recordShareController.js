@@ -18,6 +18,9 @@ function publicBaseUrl(req) {
 async function createShare(req, res, next) {
   try {
     if (!isDbConnected()) return res.status(503).json({ success: false, message: 'Database unavailable.', data: null });
+    if (!await Profile.exists({patientId:req.user.patientId})) {
+      return res.status(409).json({message:'Save your profile before sharing it.'});
+    }
     const now = new Date();
     // A fresh token is generated when the card loads. Older unexpired links remain
     // valid until their expiry so a doctor already viewing one is not interrupted.
@@ -60,4 +63,12 @@ async function readShare(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { createShare, readShare };
+async function revokeShares(req,res,next) {
+  try {
+    const now = new Date();
+    await RecordShare.updateMany({patientId:req.user.patientId,revokedAt:null,expiresAt:{$gt:now}},
+      {$set:{revokedAt:now}});
+    res.json({success:true});
+  } catch (error) {next(error);}
+}
+module.exports = { createShare, readShare, revokeShares };

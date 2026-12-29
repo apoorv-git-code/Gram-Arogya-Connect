@@ -16,7 +16,8 @@
   margin-bottom: 12px;
   font-size: 1rem;
 }
-#asha-patient-list button {
+.worker-application { display: grid; gap: 16px; max-width: 32rem; }
+#asha-patient-list > button {
   display: flex;
   width: 100%;
   justify-content: space-between;
@@ -29,7 +30,7 @@
   border: 0;
   border-top: 1px solid var(--line);
 }
-#asha-patient-list button:hover, #asha-patient-list button[aria-expanded=true] { background: var(--mint); }
+#asha-patient-list > button:hover, #asha-patient-list > button[aria-expanded=true] { background: var(--mint); }
 #asha-patient-list strong { display: block; color: var(--ink); font-size: 1rem; }
 #asha-patient-list small { color: var(--muted); font-size: .875rem; }
 #asha-patient-record, .rounds-layout button { overflow-wrap: anywhere; scroll-margin-top: 100px; }

@@ -24,46 +24,151 @@ function updateVisitFacility(phc) {
   $('#facility-name').textContent = name || translate('Choose a facility');
   $('#location-label').textContent = name.slice(0,22) || translate('Find PHC');
   $('#location-button').title = name || translate('Find PHC');
-  $('#facility-info').innerHTML = phc ? facilityMap(phc) : '';
+  const info = $('#facility-info');
+  if (googlePlaceId(phc)) renderPhcMap(info, phc);
+  else info.replaceChildren(); // Manual entries stay local to the booking flow.
   $('#queue-facility').textContent = name || translate('No PHC selected');
   renderSlots();
 }
 
-function facilityMap(phc) {
-  if (!Number.isFinite(phc.lat) || !Number.isFinite(phc.lng)) return '';
-  const distance = Number.isFinite(phc.distanceKm) ? phc.distanceKm.toFixed(1) + ' km from search point · ' : '';
-  const link = 'https://www.openstreetmap.org/?mlat=' + phc.lat + '&mlon=' + phc.lng + '#map=16/' + phc.lat + '/' + phc.lng;
-  return '<small>' + distance + '<a target="_blank" rel="noopener noreferrer" href="' + link + '">View map ↗</a></small>';
+const googlePlaceId = phc => /^google-([\w-]+)$/.exec(phc?.id)?.[1];
+let embedConfig;
+let externalSearch = true;
+
+function openGoogleSearch(town) {
+  const query = town ? 'Primary health centres near ' + town + ', India' : 'Primary health centres near me';
+  const params = new URLSearchParams({api:'1',query});
+  window.open('https://www.google.com/maps/search/?' + params, '_blank', 'noopener,noreferrer');
+  $('#location-modal details').open = true;
+  $('#manual-facility input').focus();
 }
 
+async function renderPhcMap(container, phc, town = '') {
+  const place = googlePlaceId(phc);
+  const label = place ? phc.name : tr('Health centres in India','भारत में स्वास्थ्य केंद्र','भारतातील आरोग्य केंद्रे');
+  const query = town ? 'Primary health centres near ' + town + ', India' : 'Primary health centres in India';
+  const link = document.createElement('a');
+  const params = new URLSearchParams({api:'1', query:place ? phc.name : query});
+  if (place) params.set('query_place_id', place);
+  link.href = 'https://www.google.com/maps/search/?' + params;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = tr('Open Google Maps ↗','Google Maps खोलें ↗','Google Maps उघडा ↗');
+
+  const heading = document.createElement('div');
+  heading.className = 'map-caption';
+  const name = document.createElement('strong');
+  name.textContent = label;
+  heading.append(name,link);
+  const map = document.createElement('div');
+  map.className = 'map-frame';
+  container.replaceChildren(heading,map);
+  embedConfig ??= visitAPI('maps/config').catch(() => null);
+  const config = await embedConfig;
+  externalSearch = !(config?.searchEnabled ?? config?.embedKey);
+  if (!config?.embedKey) embedConfig = null;
+  if (map.parentNode !== container) return;
+  if (container.id === 'phc-map' && externalSearch) {
+    $('#map-notice').textContent = tr(
+      'Search in Google Maps, then return here and enter the centre’s name and village to select it.',
+      'Google Maps में खोजें। फिर यहाँ लौटकर केंद्र का नाम और गाँव दर्ज करें।',
+      'Google Maps मध्ये शोधा. नंतर येथे परत येऊन केंद्राचे नाव व गाव भरा.');
+    $('#place-search button').textContent = tr('Search ↗','खोजें ↗','शोधा ↗');
+    $('#detect-location').textContent = tr('Find PHCs near me on Google Maps ↗','Google Maps पर नज़दीकी केंद्र खोजें ↗','Google Maps वर जवळची केंद्रे शोधा ↗');
+    if (!config?.embedKey) {
+      container.replaceChildren();
+      return;
+    }
+  }
+  if (!config?.embedKey || !navigator.onLine) {
+    map.className = 'map-fallback';
+    map.textContent = container.id === 'facility-info'
+      ? tr('Map unavailable. You can still book a visit.','नक्शा उपलब्ध नहीं है। आप फिर भी मुलाकात बुक कर सकते हैं।','नकाशा उपलब्ध नाही. तरीही तुम्ही भेट ठरवू शकता.')
+      : tr('Map unavailable. Search above or enter the facility manually.','नक्शा उपलब्ध नहीं है। ऊपर खोजें या केंद्र का नाम खुद दर्ज करें।','नकाशा उपलब्ध नाही. वर शोधा किंवा केंद्राचे नाव स्वतः भरा.');
+    return;
+  }
+  const url = new URL('https://www.google.com/maps/embed/v1/' + (place ? 'place' : 'search'));
+  url.search = new URLSearchParams({key:config.embedKey, language:state.language, region:'IN',
+    q:place ? 'place_id:' + place : query});
+  const frame = document.createElement('iframe');
+  frame.title = 'Google Maps · ' + label;
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.allowFullscreen = true;
+  frame.loading = 'lazy';
+  frame.src = url.href;
+  map.append(frame);
+}
+
+window.openPhcMap = () => {
+  const section = $('#partner-list');
+  section.hidden = true;
+  visitAPI('facilities/partners').then(({data}) => {
+    $('div',section).replaceChildren(...data.map(phc => {
+      const button = document.createElement('button');
+      button.className = 'phc-option';
+      button.textContent = phc.name + ' · Visit pass lookup';
+      button.onclick = () => selectPhc(phc);
+      return button;
+    }));
+    section.hidden = !data.length;
+  }).catch(() => { section.hidden = true; });
+  $('#map-notice').textContent = tr(
+    'Google Maps receives your search or location. Only the selected facility is saved to your account.',
+    'Google Maps को आपकी खोज या स्थान मिलता है। खाते में सिर्फ चुना हुआ केंद्र सहेजा जाता है।',
+    'Google Maps ला तुमचा शोध किंवा स्थान मिळते. खात्यात फक्त निवडलेले केंद्र जतन केले जाते.');
+  renderPhcMap($('#phc-map'),currentUser?.selectedPhc);
+};
+
 async function searchFacilities(q) {
+  if (externalSearch) return openGoogleSearch(q);
   const status = $('#location-status');
   const buttons = $$('#detect-location,#place-search button');
   buttons.forEach(b => b.disabled = true);
   $('#phc-options').replaceChildren();
+  $('.map-attribution').hidden = true;
   status.textContent = translate('Finding facilities…');
   const userId = currentUser?.patientId;
   try {
     const params = new URLSearchParams();
     if (q) params.set('q',q);
     else {
-      if (!navigator.geolocation) throw new Error('Location unavailable. Search by town.');
+      if (!navigator.geolocation) throw new Error('Location unavailable');
       const pos = await new Promise((resolve,reject) => navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:9000}));
       params.set('lat',pos.coords.latitude.toFixed(4));
       params.set('lng',pos.coords.longitude.toFixed(4));
     }
     const {data,place} = await visitAPI('facilities/nearby?' + params);
     if (currentUser?.patientId !== userId) return;
-    status.textContent = data.length ? 'Straight-line distances from ' + (place || 'your location') : translate('No results. Try a nearby town or enter the facility manually.');
+    status.textContent = data.length ? tr('Choose a facility','केंद्र चुनें','केंद्र निवडा') + (place ? ' · ' + place : '') : translate('No results. Try a nearby town or enter the facility manually.');
+    $('.map-attribution').hidden = !data.length;
+    renderPhcMap($('#phc-map'),data[0],q);
     for (const phc of data) {
       const row = document.createElement('div');
-      row.innerHTML = '<button class="phc-option" type="button"><strong></strong></button>' + facilityMap(phc);
+      row.innerHTML = '<button class="phc-option" type="button"><strong></strong><small></small></button>';
       $('strong',row).textContent = phc.name;
+      $('small',row).textContent = [phc.address, Number.isFinite(phc.distanceKm) ? phc.distanceKm.toFixed(1) + tr(' km',' किमी',' किमी') : ''].filter(Boolean).join(' · ');
       $('button',row).onclick = () => selectPhc(phc);
+      if (googlePlaceId(phc)) {
+        const preview = document.createElement('button');
+        preview.className = 'text-btn';
+        preview.type = 'button';
+        preview.textContent = tr('View map','नक्शा देखें','नकाशा पाहा');
+        preview.onclick = () => {
+          renderPhcMap($('#phc-map'),phc);
+          $('#phc-map').scrollIntoView({block:'nearest'});
+        };
+        row.append(preview);
+      }
       $('#phc-options').append(row);
     }
+    if (data.length) $('#location-status').scrollIntoView({block:'nearest'});
   } catch (error) {
-    status.textContent = error.code ? 'Location unavailable. Search by town or enter a facility manually.' : error.message;
+    if (currentUser?.patientId !== userId) return;
+    if (q) renderPhcMap($('#phc-map'),null,q);
+    status.textContent = error.code || (!q && !navigator.geolocation)
+      ? tr('Location unavailable. Search by town or enter a facility manually.','स्थान नहीं मिला। शहर खोजें या केंद्र का नाम खुद दर्ज करें।','स्थान मिळाले नाही. शहर शोधा किंवा केंद्राचे नाव स्वतः भरा.')
+      : tr('Search unavailable. Enter your facility above to continue.','खोज उपलब्ध नहीं है। जारी रखने के लिए ऊपर केंद्र का नाम दर्ज करें।','शोध उपलब्ध नाही. पुढे जाण्यासाठी वर केंद्राचे नाव भरा.');
+    $('#location-modal details').open = true;
   } finally {
     buttons.forEach(b => b.disabled = false);
   }
@@ -72,7 +177,8 @@ async function searchFacilities(q) {
 async function selectPhc(phc) {
   if (!phc.name) return;
   try {
-    const {data} = await visitAPI('auth/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selectedPhc:phc})});
+    const selectedPhc = {name:phc.name,id:phc.id};
+    const {data} = await visitAPI('auth/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selectedPhc})});
     if (data.patientId !== currentUser?.patientId) return;
     currentUser.selectedPhc = data.selectedPhc;
     state.profile.primaryHealthCenter = phc.name;
@@ -126,6 +232,8 @@ function showPasses(visits) {
     card.className = 'visit-pass panel';
     card.innerHTML = '<div class="visit-qr">' + visit.qrSvg + '</div><div><small>VISIT PASS</small><h3></h3><p></p><strong></strong></div><button class="text-btn">Cancel visit</button>';
     $('button',card).textContent=tr('Cancel visit','मुलाकात रद्द करें','भेट रद्द करा');
+    $('small',card).textContent = visit.linkedAt ? 'Hospital record linked' :
+      visit.partner ? 'Show at facility desk' : 'App visit only';
     $('h3',card).textContent = visit.facility;
     $('p',card).textContent = [visit.dependentName || currentUser.name,visitDate(visit.date),visit.slot + ' IST'].join(' · ');
     $('strong',card).textContent = visit.tokenNumber;
@@ -218,6 +326,8 @@ function resetVisits() {
   renderDates();
   $('#visit-status').textContent = $('#location-status').textContent = '';
   $('#phc-options').replaceChildren();
+  $('.map-attribution').hidden = true;
+  $('#phc-map').replaceChildren();
   $('#place-search').reset();
   $('#manual-facility').reset();
   state.socket?.disconnect();
@@ -228,7 +338,7 @@ function resetVisits() {
 function initRealtimeQueue() {
   if (typeof window.io !== 'function' || state.socket?.connected) return;
   state.socket = window.io();
-  state.socket.on('queue:update',data => { if (data.refresh && currentUser) refreshQueue(); });
+  state.socket.on('queue:update',data => { if (data.refresh && currentUser) data.passes ? fetchQueue() : refreshQueue(); });
 }
 
 document.addEventListener('DOMContentLoaded',() => {

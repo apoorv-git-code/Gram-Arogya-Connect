@@ -26,7 +26,7 @@
     </div>
   </div>
 
-  <div id="app" class="app-shell" aria-hidden="true">
+  <div id="app" hidden class="app-shell" aria-hidden="true">
     <aside class="sidebar" aria-label="Application sidebar">
       <a class="brand" href="#home" data-nav="home" aria-label="Gram Arogya home">
         <img class="brand-logo brand-logo--sidebar" src="/images/gram-arogya-connect-logo.png" alt="" aria-hidden="true">
@@ -69,6 +69,13 @@
           </header>
           <div class="care-landscape">
             <div id="next-care" aria-live="polite"></div>
+            <div class="theme-scene">
+              <button type="button" class="theme-sun" aria-label="Switch theme"></button>
+              <div id="theme-hint" hidden>
+                <span></span>
+                <button type="button" aria-label="Dismiss tip">×</button>
+              </div>
+            </div>
           </div>
           <div class="care-shortcuts">
             <button data-go="triage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="9"/></svg><span>Prepare for a visit</span></button>
@@ -179,6 +186,7 @@
             <button class="btn btn--primary" id="print-record">Print summary</button>
             <button class="btn btn--quiet" id="save-pass">Save offline passport</button>
             <button class="btn btn--quiet" id="share-record">Create doctor QR</button>
+            <button class="btn btn--quiet" id="revoke-record">Revoke all doctor links</button>
           </div>
           <article class="panel care-form"><h2>Prescription scans</h2><label>Photograph a prescription<input id="scan" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label><div id="scans"></div></article>
         </section>
@@ -220,6 +228,9 @@
           <strong>Gram Arogya Connect</strong>
         </div>
         <p>Healthcare, closer to home.</p>
+        <div class="theme-scene">
+          <button type="button" class="theme-sun" aria-label="Switch theme"></button>
+        </div>
       </div>
       <div class="auth-content">
         <label class="language-picker">
@@ -231,7 +242,9 @@
           </select>
         </label>
       <h1 id="auth-title">Welcome</h1><p id="auth-subtitle">Log in to continue to Gram Arogya Connect.</p>
-      <form id="auth-form"><fieldset id="auth-role-field" class="role-picker" hidden><legend>Create account as</legend><label><input type="radio" name="auth-role" value="patient" checked><span>Patient</span></label><label><input type="radio" name="auth-role" value="asha"><span>ASHA worker</span></label></fieldset><label class="field" id="auth-name-field" hidden><span>Full name</span><input id="auth-name" autocomplete="name"></label><label class="field"><span>Phone or email</span><input id="auth-login" autocomplete="username" required></label><label class="field"><span>Password</span><input id="auth-password" type="password" autocomplete="current-password" minlength="8" required></label><label class="remember-row"><input id="auth-remember" type="checkbox"> <span>Remember my login ID on this device</span></label><button id="auth-submit" class="btn btn--primary btn--wide" type="submit">Log in</button></form>
+      <form id="auth-form"><fieldset id="auth-role-field" class="role-picker" hidden><legend>Create account as</legend><label><input type="radio" name="auth-role" value="patient" checked><span>Patient</span></label><label><input type="radio" name="auth-role" value="asha"><span>ASHA worker</span></label></fieldset><label class="field" id="auth-name-field" hidden><span>Full name</span><input id="auth-name" autocomplete="name"></label><label class="field"><span>Phone or email</span><input id="auth-login" autocomplete="username" required></label><label class="field"><span>Password</span><input id="auth-password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button id="auth-forgot" class="text-btn" type="button">Forgot password?</button>
+      <label class="remember-row"><input id="auth-remember" type="checkbox"> <span>Remember my ID and stay signed in for 30 days</span></label><button id="auth-submit" class="btn btn--primary btn--wide" type="submit">Log in</button></form>
       <button id="auth-switch" class="text-btn auth-switch" type="button">New user? Create account</button><a class="emergency-link" href="tel:112">SOS · 112</a><button type="button" class="text-btn" id="open-pass">Open offline passport</button><p id="auth-error" class="auth-error" role="alert"></p>
       </div>
     </div>
@@ -240,18 +253,20 @@
     <div class="modal__backdrop" data-close="location"></div>
     <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="location-title">
       <div class="modal__header"><div><p>FIND CARE</p><h2 id="location-title">Choose a facility</h2></div><button type="button" class="close-button" aria-label="Close" data-close="location">×</button></div>
-      <p class="location-copy">Search by village or town in India. OpenStreetMap receives your search or coordinates. We save only the chosen facility.</p>
-      <form id="place-search" class="visit-search"><input aria-label="Village, town or PIN code" placeholder="Village, town or PIN code" maxlength="100" minlength="2" required><button class="btn btn--primary">Search</button></form>
+      <section id="partner-list" hidden><strong>Participating facilities</strong><div class="phc-options"></div></section>
+      <p class="location-copy" id="map-notice"></p>
+      <form id="place-search" class="visit-search"><input type="search" aria-label="Village, town or PIN code" placeholder="Village, town or PIN code" maxlength="100" minlength="2" required><button class="btn btn--primary">Search</button></form>
       <button id="detect-location" class="btn btn--quiet btn--wide" type="button">Use my location</button>
       <details><summary>Enter a facility manually</summary>
         <form id="manual-facility" class="visit-search"><input aria-label="Facility name and village" placeholder="Facility name and village" maxlength="200" required><button class="btn btn--primary">Select</button></form>
       </details>
+      <div id="phc-map" class="phc-map"></div>
       <div id="location-status" class="location-status" role="status"></div>
+      <strong class="map-attribution" hidden>Google Maps</strong>
       <div id="phc-options" class="phc-options"></div>
-      <small>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></small>
     </div>
   </div>
-  <div id="profile-modal" class="modal" hidden><div class="modal__backdrop" data-close="profile"></div><form id="profile-form" class="modal__panel"><div class="modal__header"><div><p>PERSONAL DETAILS</p><h2>Your profile</h2></div><button type="button" class="close-button" data-close="profile">×</button></div><div class="form-grid"><label class="field"><span>Full name</span><input id="profile-name" required></label><label class="field"><span>Age</span><input id="profile-age" type="number" min="1" max="120"></label><label class="field"><span>Blood group</span><select id="profile-blood"><option value="">Select</option><option>B+</option><option>A+</option><option>O+</option><option>AB+</option><option>B-</option><option>A-</option><option>O-</option><option>AB-</option></select></label><label class="field"><span>Village</span><input id="profile-village"></label><label class="field field--full"><span>Conditions</span><input id="profile-conditions"></label><label class="field field--full"><span>Allergies</span><input id="profile-allergies"></label></div><button class="btn btn--primary btn--wide" type="submit">Save profile</button></form></div>
+  <div id="profile-modal" class="modal" hidden><div class="modal__backdrop" data-close="profile"></div><form id="profile-form" class="modal__panel"><div class="modal__header"><div><p>PERSONAL DETAILS</p><h2>Your profile</h2></div><button type="button" class="close-button" data-close="profile">×</button></div><div class="form-grid"><label class="field"><span>Full name</span><input id="profile-name" required></label><label class="field"><span>Age</span><input id="profile-age" type="number" min="1" max="120"></label><label class="field"><span>Blood group</span><select id="profile-blood"><option value="">Select</option><option>B+</option><option>A+</option><option>O+</option><option>AB+</option><option>B-</option><option>A-</option><option>O-</option><option>AB-</option></select></label><label class="field"><span>Village</span><input id="profile-village"></label><label class="field field--full"><span>Conditions</span><input id="profile-conditions"></label><label class="field field--full"><span>Allergies</span><input id="profile-allergies"></label></div><button class="btn btn--primary btn--wide" type="submit">Save profile</button><button type="button" class="text-btn btn--wide" id="profile-logout">Log out</button></form></div>
   <div id="sos-modal" class="modal" hidden>
     <div class="modal__backdrop" data-close="sos"></div>
     <div class="modal__panel modal__panel--sos" role="dialog" aria-modal="true" aria-labelledby="emergency-title">
@@ -272,5 +287,6 @@
 <script src="/js/app.js"></script>
 <script src="/js/care.js"></script>
 <script src="/js/locales.js"></script>
+<script src="/js/recovery.js"></script>
 </body>
 </html>

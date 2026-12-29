@@ -5,14 +5,22 @@ const Appointment = require('../models/Appointment');
 const {toSvg} = require('../utils/qrSvg');
 const {validDate, availableSlots, indiaClock} = require('../validators/appointmentValidator');
 
+function partnerId(req,name) {
+  return require('./partnerController').partners().find(p => p.id === req.user.selectedPhc?.id &&
+    p.name === name && req.user.selectedPhc.name === name)?.id;
+}
+
 function facilityKey(req, name) {
+  const partner = partnerId(req,name);
+  if (partner) return 'PARTNER:' + partner;
   const selected = req.user.selectedPhc;
-  return selected?.name === name && /^osm-(node|way|relation)-\d+$/.test(selected.id)
+  // Preserve the identifiers of existing bookings across the provider change.
+  return selected?.name === name && /^(?:google-[\w-]{1,255}|osm-(node|way|relation)-\d+)$/.test(selected.id)
     ? selected.id : name.toLowerCase().replace(/\s+/g, ' ');
 }
 
-function pass({facility, date, slot, dependentName, tokenNumber, status}) {
-  return {facility, date, slot, dependentName, tokenNumber, status, qrSvg:toSvg(tokenNumber)};
+function pass({facility, date, slot, dependentName, tokenNumber, status, partnerId, linkedAt}) {
+  return {facility, date, slot, dependentName, tokenNumber, status, partner:Boolean(partnerId), linkedAt, qrSvg:toSvg(tokenNumber)};
 }
 
 async function getQueue(req,res,next) {
@@ -52,7 +60,7 @@ async function bookAppointment(req,res,next) {
     const {facility,date,slot,dependentName} = req.body;
     const booking = await Appointment.create({
       patientId:req.user.patientId, patientName:req.user.name, dependentName,
-      facility,facilityKey:facilityKey(req,facility),date,slot,
+      facility,partnerId:partnerId(req,facility),facilityKey:facilityKey(req,facility),date,slot,
       tokenNumber:'GAC-' + crypto.randomBytes(8).toString('hex').toUpperCase()
     });
     notify(req);

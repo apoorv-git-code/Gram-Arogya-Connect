@@ -210,7 +210,7 @@ function init() {
   const preferredLanguage = state.language;
   state.language = 'en';
   bindSidebar();
-  initAccount();
+  const ready = initAccount();
   bindNavigation();
   bindActions();
   renderDates();
@@ -221,7 +221,7 @@ function init() {
   captureStaticText();
   applyLanguage(preferredLanguage);
   initCare();
-  runLoader();
+  ready.finally(runLoader);
   window.addEventListener('online', updateConnectionState);
   window.addEventListener('offline', updateConnectionState);
   window.addEventListener('hashchange', routeFromHash);
@@ -337,6 +337,7 @@ function openModal(name) {
     $('#sos-sent').hidden = true;
   }
   $(`#${name}-modal`).hidden = false;
+  if (name === 'location') window.openPhcMap();
   document.body.style.overflow = 'hidden';
 }
 
@@ -596,6 +597,7 @@ function applyLanguage(language) {
   $('#language-select').value = state.language;
   $('#auth-language').value = state.language;
   document.documentElement.lang = state.language;
+  renderThemeControls();
   staticTextNodes.forEach(item => {
     if (item.node.isConnected) item.node.nodeValue = `${item.before}${translate(item.original)}${item.after}`;
   });
@@ -663,14 +665,81 @@ async function loadAshaPatients() {
 
 async function initAccount() {
   bindAccountUI();
-  // Always require an explicit login when the app/site is opened, even if an old session cookie exists.
-  // Only the login ID may be remembered locally; passwords are never stored by the app.
   const remembered = loadJSON('gac-login-hint', null);
   if (remembered?.loginId) $('#auth-login').value = remembered.loginId;
   $('#auth-remember').checked = Boolean(remembered?.loginId);
+  try {
+    if (localStorage.getItem('gac-logout-pending') || sessionStorage.getItem('gac-logout-pending')) {
+      await finishLogout();
+    } else {
+      const response = await fetch('/api/v1/auth/me', {
+        credentials:'same-origin', cache:'no-store', signal:AbortSignal.timeout(8000)
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        if (!localStorage.getItem('gac-logout-pending')) return await enterAccount(payload);
+      } else if (response.status !== 401) throw Error();
+    }
+  } catch {
+    $('#auth-error').textContent = tr('Could not verify your session. Reconnect and refresh.', 'सत्र सत्यापित नहीं हुआ। इंटरनेट से जुड़कर फिर लोड करें।', 'सत्र तपासता आले नाही. इंटरनेट जोडून पुन्हा लोड करा.');
+  }
   showAuth();
 }
+async function finishLogout() {
+  try {
+    const response = await fetch('/api/v1/auth/logout',{method:'POST',credentials:'same-origin',signal:AbortSignal.timeout(5000)});
+    if (!response.ok && response.status !== 401) throw Error();
+    localStorage.removeItem('gac-logout-pending');
+    sessionStorage.removeItem('gac-logout-pending');
+  } catch {
+    localStorage.setItem('gac-logout-pending','1');
+    $('#auth-error').textContent = tr('Signed out on this device. Reconnect and refresh to finish signing out on the server.', 'इस डिवाइस से लॉग आउट हुआ। सर्वर से लॉग आउट के लिए इंटरनेट जोड़कर फिर लोड करें।', 'या उपकरणातून लॉग आउट केले. सर्व्हरवरून लॉग आउट करण्यासाठी इंटरनेट जोडून पुन्हा लोड करा.');
+  }
+}
+function lockAccount() {
+  closeAllOverlays();
+  const dialog = $('#care-dialog');
+  if (dialog.open) dialog.close();
+  $('#toast').hidden = true;
+  if (state.mediaStream) endConsultation();
+  state.socket?.disconnect();
+  $('#app').hidden = true;
+  $('#auth-screen').hidden = true;
+  currentUser = household = vaultKey = null;
+  WorkerRounds.reset();
+}
+async function logout() {
+  lockAccount();
+  localStorage.removeItem('gac-wrapped-key');
+  localStorage.setItem('gac-logout-pending','1');
+  await finishLogout();
+  localStorage.setItem('gac-session-change',String(Date.now()));
+  history.replaceState(null,'',location.pathname);
+  location.reload();
+}
+async function enterAccount({data,wrappingKey}, password) {
+  currentUser = data;
+  state.profile = {...defaultProfile, name:currentUser.name};
+  applyRoleUI();
+  await loadServerProfile();
+  if (currentUser !== data) return;
+  await unlockHousehold(password, wrappingKey);
+  if (currentUser !== data) return;
+  applyUserLocation();
+  updateProfileUI();
+  hideAuth();
+  const home = data.role === 'asha' ? 'worker' : 'home';
+  navigate(!password && location.hash ? location.hash.slice(1) : home);
+  if (!lowData()) initRealtimeQueue();
+  fetchQueue();
+}
 function bindAccountUI(){
+  $('#profile-logout').addEventListener('click', logout);
+  window.addEventListener('storage', event => {
+    if (event.key === 'gac-logout-pending' && event.newValue && currentUser) lockAccount();
+    if (event.key === 'gac-session-change') location.reload();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   $('#auth-form')?.addEventListener('submit', submitAuth);
   $('#auth-switch').addEventListener('click', () => {
     authMode = authMode === 'login' ? 'register' : 'login';
@@ -694,23 +763,15 @@ async function submitAuth(event){
     if(body.remember) saveJSON('gac-login-hint',{loginId:body.loginId}); else localStorage.removeItem('gac-login-hint');
     if(mode==='register'){
       // Registration creates the account, but app access still requires a deliberate login.
-      await fetch('/api/v1/auth/logout',{method:'POST',credentials:'same-origin'}).catch(()=>{});
       currentUser=null; authMode='login'; refreshLabels(); $('#auth-password').value='';
       error.textContent=translate('Account saved. Please log in to continue.'); return;
     }
-    currentUser = payload.data;
+    localStorage.removeItem('gac-logout-pending');
     sessionStorage.removeItem('gac-logout-pending');
+    localStorage.removeItem('gac-wrapped-key');
     $('#auth-password').value = '';
-    state.profile = {...defaultProfile, name:currentUser.name};
-    applyRoleUI();
-    await loadServerProfile();
-    await unlockHousehold(body.password);
-    applyUserLocation();
-    updateProfileUI();
-    hideAuth();
-    navigate(currentUser.role === 'asha' ? 'worker' : 'home');
-    if (!lowData()) initRealtimeQueue();
-    await fetchQueue();
+    await enterAccount(payload, body.password);
+    localStorage.setItem('gac-session-change',String(Date.now()));
   } catch(e){error.textContent=translate(e.message);} finally{button.disabled=false;}
 }
 async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{credentials:'same-origin'});if(!r.ok)return;const p=await r.json();if(p.data){state.profile={...state.profile,...p.data,conditions:Array.isArray(p.data.chronicConditions)?p.data.chronicConditions.join(', '):(p.data.conditions||state.profile.conditions),allergies:Array.isArray(p.data.allergies)?p.data.allergies.join(', '):(p.data.allergies||state.profile.allergies)};updateProfileUI();}}catch{}}

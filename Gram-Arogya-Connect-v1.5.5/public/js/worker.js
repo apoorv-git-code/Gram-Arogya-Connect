@@ -196,6 +196,71 @@ const WorkerRounds = (() => {
     el('sync-button').hidden = true;
   }
 
+  function verification(session) {
+    const { user } = session;
+    const application = user.ashaApplication;
+    const waiting = application?.status === 'pending';
+    const list = el('asha-patient-list');
+    list.replaceChildren();
+    el('rounds-count').textContent = waiting
+      ? t('Verification pending', 'सत्यापन बाकी है', 'पडताळणी बाकी आहे')
+      : t('Verify your ASHA account', 'अपना आशा खाता सत्यापित करें', 'तुमचे आशा खाते पडताळा');
+    el('rounds-status').textContent = t('Worker ID', 'कर्मचारी आईडी', 'कर्मचारी आयडी') + ' · ' + user.patientId;
+    if (waiting) {
+      list.append(node('strong', t('Application reference', 'आवेदन क्रमांक', 'अर्ज क्रमांक') + ' · ' + application.reference),
+        node('p', 'PHC ' + application.facilityCode + ' · ASHA ' + application.staffCode),
+        node('p', t('Show this screen and your staff ID in person to your PHC coordinator. Sign in again after review.',
+          'अपने पीएचसी समन्वयक को यह स्क्रीन और कर्मचारी पहचान पत्र दिखाएँ। समीक्षा के बाद फिर लॉग इन करें।',
+          'पीएचसी समन्वयकाला ही स्क्रीन आणि कर्मचारी ओळखपत्र दाखवा. तपासणीनंतर पुन्हा लॉग इन करा.')));
+      return;
+    }
+    if (application?.status === 'rejected' || application?.status === 'revoked') {
+      list.append(node('strong', application.status === 'rejected'
+        ? t('Application declined', 'आवेदन अस्वीकृत', 'अर्ज नाकारला')
+        : t('Access revoked', 'प्रवेश रद्द', 'प्रवेश रद्द')));
+    }
+    const form = node('form', '');
+    form.className = 'worker-application';
+    form.append(node('p', t('Confirm both codes with your PHC coordinator. Use your staff code only. Do not enter Aadhaar or ABHA.',
+      'दोनों कोड पीएचसी समन्वयक से जाँचें। केवल कर्मचारी कोड दें। आधार या आभा न डालें।',
+      'दोन्ही कोड पीएचसी समन्वयकाकडून तपासा. फक्त कर्मचारी कोड द्या. आधार किंवा आभा देऊ नका.')));
+    for (const [name, label] of [
+      ['facilityCode', t('PHC code', 'पीएचसी कोड', 'पीएचसी कोड')],
+      ['staffCode', t('ASHA staff code', 'आशा कर्मचारी कोड', 'आशा कर्मचारी कोड')]
+    ]) {
+      const field = node('label', '');
+      field.className = 'field';
+      const input = document.createElement('input');
+      Object.assign(input, { name, required: true, maxLength: 40, pattern: '[A-Za-z0-9][A-Za-z0-9._\\/\\-]{1,39}', autocomplete: 'off' });
+      field.append(node('span', label), input);
+      form.append(field);
+    }
+    const send = node('button', t('Request verification', 'सत्यापन का अनुरोध करें', 'पडताळणीची विनंती करा'));
+    send.className = 'btn btn--primary';
+    form.append(send);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      send.disabled = true;
+      try {
+        const response = await fetch('/api/v1/asha/application', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        const payload = await response.json();
+        if (active !== session) return;
+        if (response.status === 401) return expired();
+        if (!response.ok) throw new Error();
+        user.ashaApplication = payload.data;
+        verification(session);
+      } catch {
+        if (active === session) el('rounds-status').textContent = t('Could not submit. Refresh to check your status.',
+          'आवेदन नहीं भेजा गया। स्थिति जाँचने के लिए पेज रीफ्रेश करें।', 'अर्ज पाठवता आला नाही. स्थिती पाहण्यासाठी पेज रीफ्रेश करा.');
+        send.disabled = false;
+      }
+    };
+    list.append(form);
+  }
+
   async function load(user, language) {
     if (active?.user !== user) {
       reset();
@@ -205,11 +270,7 @@ const WorkerRounds = (() => {
     session.language = language;
     el('worker-title').textContent = t('Village rounds', 'गाँव में मुलाकातें', 'गावातील भेटी');
     el('sync-button').hidden = !session.verified;
-    if (!session.verified) {
-      el('rounds-count').textContent = t('Verification pending', 'सत्यापन बाकी है', 'पडताळणी बाकी आहे');
-      el('rounds-status').textContent = t('Give your coordinator this worker ID', 'समन्वयक को यह कर्मचारी आईडी दें', 'समन्वयकाला हा कर्मचारी आयडी द्या') + ' · ' + user.patientId;
-      return;
-    }
+    if (!session.verified) return verification(session);
     if (session.loading || session.busy) return;
     session.loading = true;
     search().oninput = renderList;

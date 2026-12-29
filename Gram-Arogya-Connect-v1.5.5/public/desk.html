@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Facility desk · Gram Arogya Connect</title>
+  <link rel="stylesheet" href="/css/desk.css">
+  <script defer src="/js/desk.js"></script>
+</head>
+<body>
+  <main>
+    <header><img src="/css/app-icon.svg" width="40" height="40" alt="">Gram Arogya Connect</header>
+    <h1>Facility desk</h1>
+    <p>Scan the visit pass with a USB scanner or enter the token printed below the QR. Use the doctor QR separately for a shared summary.</p>
+    <form id="lookup" autocomplete="off">
+      <label>Facility key<input id="key" required type="password" autocomplete="off" maxlength="64"></label>
+      <label>Visit token<input id="token" required placeholder="GAC-…" maxlength="20" spellcheck="false"></label>
+      <button>Check pass</button>
+      <button type="reset" class="secondary">Clear desk</button>
+    </form>
+    <section hidden>
+      <h2 id="name"></h2>
+      <p id="details"></p>
+      <form id="link" autocomplete="off">
+        <label>Hospital record number<input required id="reference" maxlength="64" placeholder="e.g. OPD-1042"></label>
+        <label class="check"><input required type="checkbox">I checked the patient’s identity against the hospital register and obtained permission to link this visit.</label>
+        <button>Link this visit</button>
+        <p>Only the reference is saved. No clinical records are transferred. This link cannot be edited from the desk.</p>
+      </form>
+    </section>
+    <p role="status" id="status"></p>
+  </main>
+</body>
+</html>

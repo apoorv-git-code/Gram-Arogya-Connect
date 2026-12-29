@@ -12,10 +12,10 @@ const randomBytes = size => crypto.getRandomValues(new Uint8Array(size));
 const encode = bytes => btoa(Array.from(new Uint8Array(bytes), b => String.fromCharCode(b)).join(''));
 const decode = data => Uint8Array.from(atob(data), c => c.charCodeAt(0));
 
-async function derive(password,salt) {
+async function derive(password,salt,extractable=false) {
   const raw = await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,
-    {name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    {name:'AES-GCM',length:256},extractable,['encrypt','decrypt']);
 }
 async function seal(key,salt,value) {
   const iv = randomBytes(12);
@@ -26,17 +26,36 @@ async function unseal(key,entry) {
   const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(entry.iv)},key,decode(entry.data));
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-async function unlockHousehold(password) {
+// The server returns the same wrapping key only while the HttpOnly session is valid.
+// Neither the password nor the unwrapped family key goes into browser storage.
+async function familyKey(password, wrappingKey, saved) {
+  const wrapper = await crypto.subtle.importKey('raw',decode(wrappingKey),'AES-GCM',false,['wrapKey','unwrapKey']);
+  const id = vaultId();
+  const additionalData = new TextEncoder().encode(id);
+  if (password) {
+    vaultSalt = saved ? decode(saved.salt) : randomBytes(16);
+    const key = await derive(password,vaultSalt,true);
+    const iv = randomBytes(12);
+    const data = await crypto.subtle.wrapKey('raw',key,wrapper,{name:'AES-GCM',iv,additionalData});
+    saveJSON('gac-wrapped-key',{id,iv:encode(iv),salt:encode(vaultSalt),data:encode(data)});
+    return key;
+  }
+  const wrapped = loadJSON('gac-wrapped-key', {});
+  if (wrapped.id !== id || (saved && saved.salt !== wrapped.salt)) throw Error();
+  vaultSalt = decode(wrapped.salt);
+  return crypto.subtle.unwrapKey('raw',decode(wrapped.data),wrapper,
+    {name:'AES-GCM',iv:decode(wrapped.iv),additionalData},'AES-GCM',false,['encrypt','decrypt']);
+}
+async function unlockHousehold(password, wrappingKey) {
   primaryProfile = state.profile;
   household = {active:0, people:[{reminders:[],scans:[]}]};
   try {
     const saved = JSON.parse(localStorage.getItem(vaultId()));
-    vaultSalt = saved ? decode(saved.salt) : randomBytes(16);
-    vaultKey = await derive(password,vaultSalt);
+    vaultKey = await familyKey(password,wrappingKey,saved);
     if (saved) household.people = await unseal(vaultKey,saved);
   } catch {
     vaultKey = null;
-    showToast('Device storage unavailable','Local changes will only last for this session.','!');
+    showToast('Device records locked','Family, scans and reminders cannot be saved. A reset password cannot open earlier device records.','!');
   }
   refreshMember();
 }
@@ -58,6 +77,7 @@ function refreshMember() {
   $('#who').textContent = tr('Care for','देखभाल','काळजी') + ' · ' + state.profile.name + ' ⌄';
   $('#share-record').hidden = Boolean(dependent) || currentUser?.role !== 'patient';
   $('.abha-card').hidden = $('#share-record').hidden;
+  $('#revoke-record').hidden = $('#share-record').hidden;
   $('#abha-share-qr').textContent = 'QR';
   $('#abha-share-qr').dataset.loaded = 'false';
   $('#symptom-details').value = '';
@@ -188,6 +208,38 @@ function family() {
     switchMember(household.people.length-1);
   };
 }
+function darkTheme() {
+  const theme = document.documentElement.dataset.theme;
+  return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function renderThemeControls() {
+  const label = darkTheme()
+    ? tr('Switch to light mode','लाइट मोड चुनें','लाइट मोड निवडा')
+    : tr('Switch to dark mode','डार्क मोड चुनें','डार्क मोड निवडा');
+  for (const sun of $$('.theme-sun')) {
+    sun.title = label;
+    sun.setAttribute('aria-label', label);
+  }
+  $('#theme-hint span').textContent = darkTheme()
+    ? tr('Tap the sun for light mode','लाइट मोड के लिए सूरज पर टैप करें','लाइट मोडसाठी सूर्यावर टॅप करा')
+    : tr('Tap the sun for dark mode','डार्क मोड के लिए सूरज पर टैप करें','डार्क मोडसाठी सूर्यावर टॅप करा');
+  $('#theme-hint button').setAttribute('aria-label',tr('Dismiss tip','सुझाव बंद करें','सूचना बंद करा'));
+}
+
+function dismissThemeHint() {
+  $('#theme-hint').hidden = true;
+  localStorage.setItem('gac-theme-hint-dismissed','1');
+}
+
+function toggleTheme() {
+  const theme = darkTheme() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('gac-theme', theme);
+  if (currentUser && $('[data-view="home"]').classList.contains('is-active')) dismissThemeHint();
+  renderThemeControls();
+}
+
 function more() {
   const d=panel(translate('More'),'<div id="care-menu"></div><small></small>');
   $('small',d).textContent=currentUser.patientId;
@@ -202,11 +254,7 @@ function more() {
   if(currentUser.role==='patient') option(tr('Family','परिवार','कुटुंब'),family);
   for (const view of ['records','triage','teleconsult']) option(translate(viewMeta[view][1]),()=>navigate(view));
   option(translate('Ask Sunita Tai'),openAssistant);
-  option(tr('Dark mode','डार्क मोड','गडद मोड')+' ◐',()=>{
-    const html=document.documentElement;
-    html.dataset.theme=(html.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark'?'light':'dark';
-    localStorage.setItem('gac-theme',html.dataset.theme);
-  });
+  option(tr('Dark mode','डार्क मोड','गडद मोड')+(darkTheme()?' ✓':' ○'),toggleTheme);
   option(tr('Low data','कम डेटा','कमी डेटा')+(lowData()?' ✓':' ○'),()=>{
     localStorage.setItem('gac-low',String(!lowData()));
     document.documentElement.classList.toggle('low-data',lowData());
@@ -215,15 +263,7 @@ function more() {
     else initRealtimeQueue();
     more();
   });
-  option(tr('Log out','लॉग आउट','बाहेर पडा'),async()=>{
-    closeAllOverlays(); showAuth(); $('#app').hidden=true;
-    try {
-      const res = await fetch('/api/v1/auth/logout',{method:'POST',signal:AbortSignal.timeout(5000)});
-      if(!res.ok && res.status !== 401) throw Error();
-    } catch {sessionStorage.setItem('gac-logout-pending','1');}
-    history.replaceState(null,'',location.pathname);
-    location.reload();
-  });
+  option(tr('Log out','लॉग आउट','बाहेर पडा'),logout);
 }
 
 function summary() {
@@ -317,6 +357,8 @@ function answerAssistant(message){
 }
 function refreshLabels(){
   const reg=authMode==='register';
+  $('#auth-forgot').hidden=reg;
+  $('#auth-forgot').textContent=tr('Forgot password?','पासवर्ड भूल गए?','पासवर्ड विसरलात?');
   $('#auth-name-field').hidden=$('#auth-role-field').hidden=!reg;
   $('#auth-name').required=reg;
   $('#auth-password').autocomplete=reg?'new-password':'current-password';
@@ -354,6 +396,14 @@ function refreshLabels(){
 }
 function initCare(){
   document.documentElement.dataset.theme=localStorage.getItem('gac-theme') || '';
+  $$('.theme-sun').forEach(sun => sun.onclick = toggleTheme);
+  $('#theme-hint').hidden = Boolean(localStorage.getItem('gac-theme-hint-dismissed'));
+  $('#theme-hint button').onclick = () => {
+    dismissThemeHint();
+    $('.care-landscape .theme-sun').focus({preventScroll:true});
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',renderThemeControls);
+  renderThemeControls();
   document.documentElement.classList.toggle('low-data',lowData());
   $('#care-dialog').onclose=e=>{if(!e.target.open)e.target.replaceChildren();};
   $('#who').onclick=family;
@@ -367,6 +417,22 @@ function initCare(){
     daily().sort((a,b)=>a.time.localeCompare(b.time));
     saveHousehold(); form.reset();renderMedicines();
   };
+  $('#revoke-record').onclick=async()=>{
+    const box = $('#abha-share-qr');
+    if (box.dataset.loading === 'true' || !confirm('Disable all doctor QR links? Already opened or saved copies may remain visible.')) return;
+    $('#share-record').disabled = $('#revoke-record').disabled = true;
+    try {
+      await visitAPI('profile/share',{method:'DELETE'});
+      box.dataset.loaded = 'false';
+      box.textContent = 'QR';
+      box.title = '';
+      showToast('Doctor links revoked','Create a new QR to share again.','✓');
+    } catch {
+      showToast('Could not revoke links','Reconnect and try again.','!');
+    } finally {
+      $('#share-record').disabled = $('#revoke-record').disabled = false;
+    }
+  };
   $('#share-record').onclick=()=>{
     if(confirm(tr('Anyone with this link can read your latest saved profile until expiry. Continue?','लिंक वाला व्यक्ति आपकी सहेजी प्रोफ़ाइल देख सकेगा। जारी रखें?','लिंक असलेली व्यक्ती तुमचे साठवलेले प्रोफाइल पाहू शकते. पुढे जायचे?')))ensureDoctorShareQr(true);
   };
@@ -378,5 +444,4 @@ function initCare(){
   document.addEventListener('visits:queue',e=>{queueInfo=e.detail;renderToday();});
   let lastDay=dateKey();
   setInterval(()=>{if(lastDay!==dateKey()){lastDay=dateKey();renderMedicines();}},30000);
-  if(sessionStorage.getItem('gac-logout-pending')) $('#auth-error').textContent='Offline sign-out. Your server session may remain active.';
 }

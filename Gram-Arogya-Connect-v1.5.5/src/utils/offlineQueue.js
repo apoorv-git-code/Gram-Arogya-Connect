@@ -30,7 +30,7 @@ const fs = require('fs');
 const path = require('path');
 const { isDbConnected } = require('../config/db');
 
-const QUEUE_FILE = path.join(__dirname, '..', 'data', 'offline-queue.json');
+const QUEUE_FILE = process.env.GAC_LOCAL_DEMO === '1' ? process.env.GAC_DEMO_QUEUE : path.join(__dirname, '..', 'data', 'offline-queue.json');
 const DRAIN_INTERVAL_MS = 5000;
 
 /** In-memory mirror of the queue file, so reads are cheap. */
