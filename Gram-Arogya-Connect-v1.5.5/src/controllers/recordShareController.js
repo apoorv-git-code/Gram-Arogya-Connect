@@ -71,4 +71,12 @@ async function revokeShares(req,res,next) {
     res.json({success:true});
   } catch (error) {next(error);}
 }
-module.exports = { createShare, readShare, revokeShares };
+async function shareStatus(req,res,next) {
+  try {
+    const count = await RecordShare.countDocuments({
+      patientId:req.user.patientId,revokedAt:null,expiresAt:{$gt:new Date()}
+    });
+    res.json({success:true,data:{count}});
+  } catch (error) {next(error);}
+}
+module.exports = { createShare, readShare, revokeShares, shareStatus };

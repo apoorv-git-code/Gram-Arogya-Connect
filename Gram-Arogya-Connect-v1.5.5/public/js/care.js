@@ -71,15 +71,60 @@ async function saveHousehold() {
   }
   return true;
 }
+function renderRecordCard() {
+  const p = state.profile;
+  const local = Boolean(activeDependentName());
+  $('#card-demographics').textContent = [p.age && translate('Age')+' '+p.age,p.village].filter(Boolean).join(' · ');
+  $('#card-clinic').textContent = local ? '' : currentUser?.selectedPhc?.name || p.primaryHealthCenter || '';
+  $('#card-id-label').textContent = translate(local ? 'Family profile' : 'Gram Arogya ID');
+  $('#card-id').textContent = local ? translate('On this device') : currentUser?.patientId || '';
+  $('#card-abha').hidden = local;
+  $('#abha-display').textContent = local ? '' : p.abhaIdMasked || translate('Not linked');
+  for (const [id,value] of [['blood',p.bloodGroup],['conditions',p.conditions],['allergies',p.allergies]]) {
+    const field = $('#record-'+id);
+    field.textContent = value || translate('Not recorded');
+    field.classList.toggle('missing',!value);
+  }
+  $('#record-updated').textContent = p.syncPending === 'saving' ? translate('Saving…')
+    : p.syncPending ? translate('Changes not saved. Try again.')
+    : p.lastUpdatedAt ? translate('Updated')+' · '+new Date(p.lastUpdatedAt).toLocaleDateString(languageConfig[state.language].locale,{dateStyle:'medium'})
+    : translate('Edit your profile to add health details.');
+  const qr = $('#abha-share-qr');
+  const link = $('.qr-test-link',qr);
+  if (link) {
+    link.textContent = translate('Open shared record');
+    $('small',qr).textContent = translate('Expires')+' · '+new Date(qr.dataset.expires).toLocaleString(languageConfig[state.language].locale);
+  }
+}
+
+let sharingRevision = 0;
+async function refreshShareStatus() {
+  const revision = ++sharingRevision;
+  if (!currentUser || currentUser.role !== 'patient' || activeDependentName()) return;
+  const status = $('#share-status');
+  try {
+    const {data} = await visitAPI('profile/share');
+    if (revision !== sharingRevision || !currentUser || activeDependentName()) return;
+    $('#revoke-record').hidden = !data.count;
+    status.textContent = data.count ? translate('Active links')+' · '+data.count : translate('No active links');
+  } catch {
+    if (revision !== sharingRevision) return;
+    status.textContent = translate('Link status unavailable');
+    $('#revoke-record').hidden = false;
+  }
+}
+
 function refreshMember() {
   const dependent = activeDependentName();
   $('#who').hidden = currentUser?.role !== 'patient';
   $('#who').textContent = tr('Care for','देखभाल','काळजी') + ' · ' + state.profile.name + ' ⌄';
-  $('#share-record').hidden = Boolean(dependent) || currentUser?.role !== 'patient';
-  $('.abha-card').hidden = $('#share-record').hidden;
-  $('#revoke-record').hidden = $('#share-record').hidden;
-  $('#abha-share-qr').textContent = 'QR';
+  $('#doctor-sharing').hidden = Boolean(dependent) || currentUser?.role !== 'patient';
+  $('#revoke-record').hidden = true;
+  $('#share-status').textContent = '';
+  $('#abha-share-qr').replaceChildren();
+  $('#abha-share-qr').hidden = true;
   $('#abha-share-qr').dataset.loaded = 'false';
+  if (location.hash === '#records') refreshShareStatus();
   $('#symptom-details').value = '';
   state.selectedSymptoms.clear();
   $('#triage-result').hidden = true;
@@ -419,21 +464,29 @@ function initCare(){
   };
   $('#revoke-record').onclick=async()=>{
     const box = $('#abha-share-qr');
-    if (box.dataset.loading === 'true' || !confirm('Disable all doctor QR links? Already opened or saved copies may remain visible.')) return;
+    if (box.dataset.loading === 'true' || !confirm(tr('Disable all doctor QR links? Already opened or saved copies may remain visible.',
+      'सभी डॉक्टर लिंक बंद करें? पहले से खुली या सहेजी गई प्रतियाँ दिख सकती हैं।',
+      'डॉक्टरांच्या सर्व लिंक बंद करायच्या? आधी उघडलेल्या किंवा जतन केलेल्या प्रती दिसू शकतात.'))) return;
     $('#share-record').disabled = $('#revoke-record').disabled = true;
     try {
       await visitAPI('profile/share',{method:'DELETE'});
       box.dataset.loaded = 'false';
-      box.textContent = 'QR';
-      box.title = '';
-      showToast('Doctor links revoked','Create a new QR to share again.','✓');
+      box.replaceChildren();
+      box.hidden = true;
+      refreshShareStatus();
+      showToast(tr('Doctor links revoked','डॉक्टर लिंक बंद कर दिए गए','डॉक्टरांच्या लिंक बंद केल्या'),'','✓');
     } catch {
-      showToast('Could not revoke links','Reconnect and try again.','!');
+      showToast(tr('Could not revoke links. Reconnect and try again.','लिंक बंद नहीं हुए। ऑनलाइन फिर प्रयास करें।','लिंक बंद झाल्या नाहीत. ऑनलाइन पुन्हा प्रयत्न करा.'),'','!');
     } finally {
       $('#share-record').disabled = $('#revoke-record').disabled = false;
     }
   };
   $('#share-record').onclick=()=>{
+    if (state.profile.syncPending || !state.profile.lastUpdatedAt) {
+      openModal('profile');
+      showToast(translate('Save your profile before sharing.'),'','!');
+      return;
+    }
     if(confirm(tr('Anyone with this link can read your latest saved profile until expiry. Continue?','लिंक वाला व्यक्ति आपकी सहेजी प्रोफ़ाइल देख सकेगा। जारी रखें?','लिंक असलेली व्यक्ती तुमचे साठवलेले प्रोफाइल पाहू शकते. पुढे जायचे?')))ensureDoctorShareQr(true);
   };
   $('#scan').onchange=addScan;

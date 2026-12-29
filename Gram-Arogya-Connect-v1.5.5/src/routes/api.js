@@ -46,6 +46,7 @@ router.get('/profile', userAuth.requireAuth, authController.getProfile);
 router.post('/profile', userAuth.requireAuth, validateProfile, authController.saveProfile);
 router.post('/profile/batch', userAuth.requireAuth, validateProfileBatch, authController.saveProfileBatch);
 router.post('/profile/share', userAuth.requireAuth, recordShareController.createShare);
+router.get('/profile/share', userAuth.requireAuth, recordShareController.shareStatus);
 router.delete('/profile/share', userAuth.requireAuth, recordShareController.revokeShares);
 router.get('/shared-record/:token', recordShareController.readShare);
 

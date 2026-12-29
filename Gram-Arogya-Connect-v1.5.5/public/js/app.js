@@ -289,6 +289,7 @@ function navigate(view, updateHash = true) {
   if (view === 'worker') loadAshaPatients();
   if (view !== 'teleconsult' && state.mediaStream) endConsultation();
   if (view === 'home') renderToday();
+  if (view === 'records') refreshShareStatus();
   $$('.page').forEach(page => page.classList.toggle('is-active', page.dataset.view === view));
   $$('[data-page]').forEach(button => button.classList.toggle('is-active', button.dataset.page === view));
   const [eyebrow, title] = viewMeta[view];
@@ -476,11 +477,16 @@ async function saveProfile(event) {
     conditions: $('#profile-conditions').value.trim(),
     allergies: $('#profile-allergies').value.trim()
   };
+  const edited = state.profile;
+  edited.syncPending = 'saving';
   updateProfileUI();
   closeOverlay('profile');
   if (activeDependentName()) {
+    edited.syncPending = false;
+    edited.lastUpdatedAt = new Date().toISOString();
     household.people[household.active].profile = state.profile;
-    await saveHousehold();
+    edited.syncPending = !await saveHousehold();
+    updateProfileUI();
     return;
   }
   const split = value => value.split(',').map(x => x.trim()).filter(Boolean);
@@ -490,9 +496,14 @@ async function saveProfile(event) {
   try {
     const response = await fetch('/api/v1/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const result = await response.json();
-    if (!response.ok || !result.success) throw new Error('Profile sync failed');
+    if (!response.ok || !result.success || response.status === 202) throw new Error('Profile sync failed');
+    edited.syncPending = false;
+    edited.lastUpdatedAt = result.data.lastUpdatedAt;
+    updateProfileUI();
     showToast(translate('Profile updated'), name);
   } catch {
+    edited.syncPending = true;
+    updateProfileUI();
     showToast(translate('Profile not synced'), translate('Open profile and save again online.'), '!');
   }
 }
@@ -503,8 +514,10 @@ async function ensureDoctorShareQr(force = false) {
   if (!force && box.dataset.loaded === 'true') return;
   if (box.dataset.loading === 'true') return;
   box.dataset.loading = 'true';
+  const owner = currentUser;
+  box.hidden = false;
   box.classList.remove('is-error');
-  box.innerHTML = '<span class="qr-loading">Creating secure QR…</span><small>Doctor scan</small>';
+  box.textContent = tr('Creating QR…','QR बन रहा है…','QR तयार होत आहे…');
   try {
     const response = await fetch('/api/v1/profile/share', {
       method: 'POST',
@@ -513,16 +526,28 @@ async function ensureDoctorShareQr(force = false) {
       headers: { 'Accept': 'application/json' }
     });
     const payload = await response.json();
+    if (currentUser !== owner || activeDependentName()) return;
     if (!response.ok || !payload.data?.qrSvg || !payload.data?.shareUrl) {
       throw new Error(payload.message || 'QR unavailable');
     }
     box.dataset.loaded = 'true';
-    box.innerHTML = `${payload.data.qrSvg}<small>Scan by doctor</small><a class="qr-test-link" href="${payload.data.shareUrl}" target="_blank" rel="noopener">Open shared record</a>`;
-    box.title = `Scan to view the latest shared record. Link expires ${new Date(payload.data.expiresAt).toLocaleDateString()}.`;
+    box.innerHTML = payload.data.qrSvg;
+    const link = document.createElement('a');
+    link.className = 'qr-test-link';
+    link.href = payload.data.shareUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const expiry = document.createElement('small');
+    box.dataset.expires = payload.data.expiresAt;
+    box.append(expiry, link);
+    renderRecordCard();
+    refreshShareStatus();
+    box.scrollIntoView({block:'nearest'});
   } catch (error) {
+    if (currentUser !== owner || activeDependentName()) return;
     box.classList.add('is-error');
     box.dataset.loaded = 'false';
-    box.innerHTML = `<span class="qr-loading">QR unavailable</span><small>${escapeHTML(error.message || 'Try again online')}</small><button class="qr-retry" type="button">Retry</button>`;
+    box.innerHTML = `<small>${escapeHTML(error.message || 'Try again online')}</small><button class="qr-retry" type="button">${tr('Retry','फिर प्रयास करें','पुन्हा प्रयत्न करा')}</button>`;
     const retry = box.querySelector('.qr-retry');
     if (retry) retry.addEventListener('click', () => ensureDoctorShareQr(true));
   } finally {
@@ -533,10 +558,8 @@ async function ensureDoctorShareQr(force = false) {
 function updateProfileUI() {
   $$('[data-user-name]').forEach(item => item.textContent = state.profile.name);
   const initials = String(state.profile.name || currentUser?.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  $$('.sidebar .avatar, .avatar-button .avatar, .abha-card .avatar').forEach(item => item.textContent = initials || 'U');
-  $('#record-conditions').textContent = translate(state.profile.conditions || 'None recorded');
-  $('#record-allergies').textContent = translate(state.profile.allergies || 'None recorded');
-  $('#record-blood').textContent = state.profile.bloodGroup || translate('None recorded');
+  $$('.sidebar .avatar, .avatar-button .avatar, .health-card .avatar').forEach(item => item.textContent = initials || 'U');
+  renderRecordCard();
   renderToday();
   const homeActive = $('[data-view="home"]').classList.contains('is-active');
   if (currentUser?.role === 'patient') $('#who').textContent = tr('Care for','देखभाल','काळजी') + ' · ' + state.profile.name + ' ⌄';
@@ -649,7 +672,7 @@ function saveJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(v
 const phcDirectory = []; // No demo facilities: nearby PHCs come from the live facility lookup.
 let authMode = 'login';
 let currentUser = null;
-function saveUserProfileCache() { renderToday(); }
+function saveUserProfileCache() { renderToday(); renderRecordCard(); }
 
 function applyRoleUI() {
   const worker = currentUser?.role === 'asha';
