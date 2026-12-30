@@ -3,10 +3,10 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261229-12';
+const CACHE = PREFIX + 'shell-20261229-13';
 importScripts('/js/phrases.js');
 const CLIPS = new Set(self.SunitaPhrases.urls.filter(path =>
-  /^\/audio\/sunita\/(en|hi|mr)\/[a-z0-9_-]+\.mp3$/i.test(path)));
+  /^\/audio\/sunita\/(en|hi|mr)\/[a-z0-9_-]+\.(?:mp3|wav)$/i.test(path)));
 const ASSETS = new Set([
   '/index.html', '/manifest.webmanifest', '/socket.io/socket.io.js',
   '/css/app-icon.svg', '/css/village.svg', '/css/style.css', '/css/doctor.css', '/css/desk.css', '/js/desk.js',
@@ -42,7 +42,7 @@ async function installShell() {
       cache:'reload', credentials:'omit', referrer:'', signal:AbortSignal.timeout(12000)
     });
     if (response.status === 200 && !response.redirected &&
-        /^audio\/mpeg\b/i.test(response.headers.get('content-type') || '')) {
+        /^audio\/(?:mpeg|wav|wave|x-wav)\b/i.test(response.headers.get('content-type') || '')) {
       await cache.put(path, response);
     }
   }));

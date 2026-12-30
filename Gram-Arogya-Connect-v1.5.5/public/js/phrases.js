@@ -1,7 +1,7 @@
 'use strict';
 
 // Shared by the chat, the player and the offline worker. Never derive a URL from user input.
-function createSunitaPhrases(installed) {
+function createSunitaPhrases(installed, wavClips = []) {
   const texts = {
     "en": {
       "greeting": "Namaste, I’m Sunita Tai. I can show you around the app. Where shall we start?",
@@ -31,7 +31,8 @@ function createSunitaPhrases(installed) {
     const clips = new Map();
     for (const [id, text] of Object.entries(phrases)) {
       const key = `${lang}/${id}`;
-      const url = installed.includes(key) ? `/audio/sunita/${key}.mp3` : null;
+      const extension = wavClips.includes(key) ? "wav" : installed.includes(key) ? "mp3" : null;
+      const url = extension ? `/audio/sunita/${key}.${extension}` : null;
       clips.set(text, {id, url});
       if (url) urls.push(url);
     }
@@ -48,6 +49,6 @@ function createSunitaPhrases(installed) {
   return Object.freeze({texts:Object.freeze(texts), urls:Object.freeze(urls), id, clip});
 }
 
-// List only MP3s bundled under public/audio/sunita, e.g. 'hi/greeting'.
+// List only audio files bundled under public/audio/sunita, e.g. 'hi/greeting'.
 // Bump the service worker revision when changing the list or replacing audio.
-globalThis.SunitaPhrases = createSunitaPhrases([]);
+globalThis.SunitaPhrases = createSunitaPhrases([], ["en/greeting", "hi/greeting", "mr/greeting"]);

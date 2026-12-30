@@ -92,6 +92,6 @@ test('loopback auditions persist by language and exact phrase, and can be remove
   assert.match(fresh.SunitaPhrases.clip('mr-IN',line),/^blob:/);
   assert.equal(browser('example.test').localAuditions,undefined);
   await fresh.localAuditions.set('mr',line,null);
-  assert.equal(fresh.SunitaPhrases.clip('mr-IN',line),null);
+  assert.equal(fresh.SunitaPhrases.clip('mr-IN',line),browser('example.test').SunitaPhrases.clip('mr-IN',line));
   await local.localAuditions.set('mr',line,null);
 });
