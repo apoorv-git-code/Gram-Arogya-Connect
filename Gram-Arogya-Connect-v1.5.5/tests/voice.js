@@ -88,6 +88,7 @@ test('read aloud requires opt-in and stops when the chat closes', () => {
   voice.reply();
   assert.equal(audio.line.lang,'hi-IN');
   assert.equal(audio.line.text,'अपना सारांश देखें।');
+  assert.equal(audio.line.rate,1.2);
   voice.stop();
   assert.ok(audio.cancelled);
   assert.equal(automatic.checked,false);
@@ -106,6 +107,8 @@ test('known phrases play locally without speech synthesis, at the selected speed
   read.onclick();
   assert.deepEqual(audio.match,{locale:'hi-IN',text:'अपना सारांश देखें।'});
   assert.equal(audio.player.src,'https://example.test/audio/hi/records.mp3');
+  assert.equal(speed.value,'1.2');
+  assert.equal(audio.player.playbackRate,1.2);
   assert.ok(drawer.classList['is-speaking']);
   speed.value = '0.8';
   speed.onchange();
@@ -119,14 +122,14 @@ test('failed clips use the local India voice once, honoring the selected rate', 
   const {audio,read,speed} = setup({path:'/missing.mp3',fail:true,voices:[
     {lang:'hi-IN',localService:false},{lang:'hi',localService:true},{lang:'hi_IN',localService:true}
   ]});
-  speed.value = '1.2';
+  speed.value = '0.8';
   speed.onchange();
   read.onclick();
   audio.player.onerror();
   await Promise.resolve();
   assert.equal(audio.calls,1);
   assert.equal(audio.line.voice.lang,'hi_IN');
-  assert.equal(audio.line.rate,1.2);
+  assert.equal(audio.line.rate,0.8);
 });
 
 test('cancelled audio cannot trigger a delayed fallback or interrupt the next reply', async () => {

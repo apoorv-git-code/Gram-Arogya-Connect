@@ -1,5 +1,5 @@
 main{width:min(100% - 30px,1000px);margin:auto;padding:22px 0 48px}
-header,header a,.speaker,.actions,#languages{display:flex;align-items:center;gap:12px}
+header,header a,.speaker,#languages{display:flex;align-items:center;gap:12px}
 header{justify-content:space-between;margin-bottom:20px}
 header a{color:var(--ink);text-decoration:none;font-weight:700}
 .care-landscape{min-height:195px;--scene-width:40%}
@@ -18,15 +18,11 @@ button[aria-pressed=true]{background:var(--mint)}
 .speaker img{border-radius:50%;background:var(--mint)}
 .is-speaking .speaker img{outline:3px solid var(--green);outline-offset:3px}
 .speaker strong{font-size:1.2rem}
-#source,#count,details p{font-size:.92rem;color:var(--muted)}
+#source,#count{font-size:.92rem;color:var(--muted)}
 #chat-log{background:var(--mint);padding:18px;border-radius:16px 16px 16px 0;font-size:1.18rem;line-height:1.6;margin-bottom:20px}
 #voice-controls{display:flex;flex-wrap:wrap;align-items:center}
 #voice-controls #voice-dictate,#voice-controls label{display:none}
 #voice-controls #voice-read{flex:1;background:var(--green-dark);color:white;min-height:50px}
 #voice-controls #voice-speed{width:88px}
 #voice-controls small{width:100%}
-details{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
-summary,.actions label{cursor:pointer;color:var(--green);font-weight:650}
-details p{margin:12px 0}
-.actions{flex-wrap:wrap}
 @media(max-width:680px){.layout{display:flex;flex-direction:column;gap:12px}.panel{width:100%}#options{display:flex;flex-wrap:wrap;margin:8px 0}#options button{font-size:.9rem;padding:7px}header a{font-size:.9rem;gap:6px}header button.btn{padding:8px;font-size:.9rem}.care-landscape{padding:18px;min-height:145px}.care-landscape p{font-size:.88rem}.care-landscape div{width:68%}}

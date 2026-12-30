@@ -51,4 +51,8 @@ function createSunitaPhrases(installed, wavClips = []) {
 
 // List only audio files bundled under public/audio/sunita, e.g. 'hi/greeting'.
 // Bump the service worker revision when changing the list or replacing audio.
-globalThis.SunitaPhrases = createSunitaPhrases([], ["en/greeting", "hi/greeting", "mr/greeting"]);
+globalThis.SunitaPhrases = createSunitaPhrases([], [
+  "en/greeting", "en/booking", "en/reminders", "en/records", "en/fallback",
+  "hi/greeting", "hi/booking", "hi/reminders", "hi/records", "hi/fallback",
+  "mr/greeting", "mr/booking", "mr/reminders", "mr/records", "mr/fallback"
+]);

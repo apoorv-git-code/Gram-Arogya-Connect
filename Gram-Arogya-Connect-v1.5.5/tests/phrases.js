@@ -28,6 +28,7 @@ test('worker-safe catalog resolves only installed exact phrases in the right lan
   for (const [lang, phrases] of Object.entries(texts)) {
     for (const [id, text] of Object.entries(phrases)) {
       assert.equal(catalog.id(lang+'-IN', text),id);
+      assert.equal(ctx.SunitaPhrases.clip(lang+'-IN', text), '/audio/sunita/'+lang+'/'+id+'.wav');
     }
   }
 });

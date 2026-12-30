@@ -7,7 +7,7 @@ window.SunitaVoice = (() => {
   const canSpeak = !!(synth?.getVoices && window.SpeechSynthesisUtterance);
   const canPlayClips = () => !!(window.Audio && window.SunitaPhrases?.clip);
   let mic, utterance, clip, input, dictate, read, automatic, status, speed;
-  let rate = 1;
+  let rate = 1.2;
   let consent = false;
 
   function render(message) {

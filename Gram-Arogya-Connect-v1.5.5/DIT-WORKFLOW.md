@@ -85,8 +85,6 @@ The desk excludes past dates and cancelled visits. A link records a staff assert
 
 Run `npm run demo` and open [the voice preview](http://127.0.0.1:4198/voice-preview/). If you set `GAC_DEMO_PORT`, use that port instead. The page is served only by the loopback demo. No patient login is needed.
 
-- Select a language and a reply. The source label shows whether you will hear a device voice, an installed recording or your own recording. Device voices depend on the browser and operating system.
-- Under **Try a human recording**, record up to 20 seconds or choose a playable audio file under 5 MB. Use only a consenting speaker and the displayed text. Never include patient data. The local recording replaces that phrase in this browser on this demo origin until removed or storage is cleared. Reload other tabs to pick up changes.
-- Download a copy before clearing storage. Review all words and pauses with a native speaker. A browser recording may be WebM or another format. Convert to MP3 before bundling.
+- Select a language and a reply. Playback starts at 1.2×. Use the speed selector to adjust it. The source label identifies the installed clip, a recording already saved in this browser, or the device voice. Device voices depend on the browser and operating system.
 - For approved recordings, place the MP3 in `public/audio/sunita/<language>/<id>.mp3`. Use languages `en`, `hi`, `mr` and IDs `greeting`, `booking`, `reminders`, `records`, `fallback`. Add the matching keys such as `hi/greeting` to the installed list at the end of `public/js/phrases.js`. Bump the shell revision in `public/sw.js`. Run `npm test` and check playback after an offline reload. Remove a key when the script changes until its recording is updated.
 - Only exact public phrases can select recordings. Personalized replies use matching on-device speech synthesis or stay visible as text. Dictation is a separate opt-in browser feature and may use an online service.
