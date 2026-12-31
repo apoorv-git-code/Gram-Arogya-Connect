@@ -164,7 +164,6 @@
                 <span>Healthcare facility</span>
                 <select hidden id="facility-select" aria-label="Healthcare facility"><option value="">Choose a facility</option></select>
                 <button class="visit-picker" id="choose-facility"><strong id="facility-name">Choose a facility</strong><span>Find PHC ↗</span></button>
-                <div id="facility-info"></div>
               </div>
               <div class="field"><span>Choose a date</span><div id="date-options" class="date-options"></div></div>
               <div class="field"><span>Available time</span> <small>IST</small><div id="slot-options" class="slot-options"></div></div>
@@ -308,14 +307,12 @@
       <div class="modal__header"><div><p>FIND CARE</p><h2 id="location-title">Choose a facility</h2></div><button type="button" class="close-button" aria-label="Close" data-close="location">×</button></div>
       <section id="partner-list" hidden><strong>Participating facilities</strong><div class="phc-options"></div></section>
       <p class="location-copy" id="map-notice"></p>
-      <form id="place-search" class="visit-search"><input type="search" aria-label="Village, town or PIN code" placeholder="Village, town or PIN code" maxlength="100" minlength="2" required><button class="btn btn--primary">Search</button></form>
       <button id="detect-location" class="btn btn--quiet btn--wide" type="button">Use my location</button>
       <details><summary>Enter a facility manually</summary>
         <form id="manual-facility" class="visit-search"><input aria-label="Facility name and village" placeholder="Facility name and village" maxlength="200" required><button class="btn btn--primary">Select</button></form>
       </details>
-      <div id="phc-map" class="phc-map"></div>
       <div id="location-status" class="location-status" role="status"></div>
-      <strong class="map-attribution" hidden>Google Maps</strong>
+      <a class="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap contributors</a>
       <div id="phc-options" class="phc-options"></div>
     </div>
   </div>
@@ -331,7 +328,7 @@
       <small id="sos-sent" hidden>If the dialler did not open, dial 112 directly.</small>
     </div>
   </div>
-  <div id="assistant-drawer" class="assistant-drawer" hidden><div class="assistant-drawer__header"><div class="assistant-avatar assistant-avatar--small"><img src="/images/sunita-tai.webp" alt=""></div><div><strong>Sunita Tai</strong><small><i></i> App help only · No medical advice</small></div><button class="close-button" data-close="assistant">×</button></div><div id="chat-log" class="chat-log"></div><div class="suggestion-chips"><button>Health records</button><button>Book a PHC visit</button><button>Medicine reminder</button></div><div id="voice-controls" class="care-controls"></div><form id="chat-form" class="chat-form"><input id="chat-input" aria-label="Message Sunita Tai" placeholder="Type your question…"><button aria-label="Send message">→</button></form></div>
+  <div id="assistant-drawer" class="assistant-drawer" hidden><div class="assistant-drawer__header"><div class="assistant-avatar assistant-avatar--small"><img src="/images/sunita-tai.webp" alt=""></div><div><strong>Sunita Tai</strong><small><i></i> App help only · No medical advice</small></div><button class="close-button" data-close="assistant">×</button></div><div id="chat-log" class="chat-log"></div><div class="suggestion-chips"></div><div id="voice-controls" class="care-controls"></div><form id="chat-form" class="chat-form"><input id="chat-input" maxlength="500" autocomplete="off" aria-label="Message Sunita Tai" placeholder="Type your question…"><button aria-label="Send message">→</button></form></div>
   <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-icon">✓</span><p><strong id="toast-title">Saved</strong><small id="toast-message">Your changes were saved.</small></p></div>
   <dialog id="care-dialog"></dialog><div id="print-sheet"></div>
   <script src="/socket.io/socket.io.js"></script>
@@ -341,6 +338,8 @@
 <script src="/js/local-audio.js"></script>
 <script src="/js/voice.js"></script>
 <script src="/js/app.js"></script>
+<script src="/js/sunita.js"></script>
+<script src="/js/guide.js"></script>
 <script src="/js/care.js"></script>
 <script src="/js/offline.js"></script>
 <script src="/js/locales.js"></script>

@@ -28,12 +28,6 @@ router.post('/auth/reset-password', recovery.resetLimit, recovery.resetPassword)
 router.get('/auth/me', userAuth.requireAuth, userAuth.me);
 router.post('/auth/logout', userAuth.requireAuth, userAuth.logout);
 router.post('/auth/location', userAuth.requireAuth, userAuth.saveLocation);
-router.get('/maps/config', userAuth.requireAuth, (req, res) => {
-  const embedKey = process.env.GOOGLE_MAPS_EMBED_KEY?.trim() || '';
-  // Fail closed if the server credential was accidentally reused.
-  const serverKey = process.env.GOOGLE_MAPS_SERVER_KEY?.trim();
-  res.json({embedKey: embedKey === serverKey ? '' : embedKey, searchEnabled:Boolean(serverKey)});
-});
 router.get('/facilities/nearby', userAuth.requireAuth, facilityController.nearby);
 
 const desk = require('../controllers/partnerController');

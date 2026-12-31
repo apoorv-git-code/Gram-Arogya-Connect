@@ -20,7 +20,7 @@ async function demo() {
     env:{...process.env,PORT:port,NODE_ENV:'development',MONGODB_URI:uri,
       GAC_LOCAL_DEMO:'1',GAC_DEMO_QUEUE:path.join(db.instanceInfo.dbPath,'offline.json'),
       ENCRYPTION_KEY:randomBytes(32).toString('hex'),RESET_DEMO_CONSOLE:'true',
-      GOOGLE_MAPS_EMBED_KEY:'',GOOGLE_MAPS_SERVER_KEY:'',SSL_KEY_PATH:'',SSL_CERT_PATH:'',
+      SSL_KEY_PATH:'',SSL_CERT_PATH:'',
       CLIENT_ORIGIN:url,PUBLIC_BASE_URL:url,
       FACILITY_PARTNERS:JSON.stringify([{id:'partner-dit',name:'DIT Demo PHC',keyHash}])}
   });

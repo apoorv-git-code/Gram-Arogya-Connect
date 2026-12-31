@@ -24,79 +24,8 @@ function updateVisitFacility(phc) {
   $('#facility-name').textContent = name || translate('Choose a facility');
   $('#location-label').textContent = name.slice(0,22) || translate('Find PHC');
   $('#location-button').title = name || translate('Find PHC');
-  const info = $('#facility-info');
-  if (googlePlaceId(phc)) renderPhcMap(info, phc);
-  else info.replaceChildren(); // Manual entries stay local to the booking flow.
   $('#queue-facility').textContent = name || translate('No PHC selected');
   renderSlots();
-}
-
-const googlePlaceId = phc => /^google-([\w-]+)$/.exec(phc?.id)?.[1];
-let embedConfig;
-let externalSearch = true;
-
-function openGoogleSearch(town) {
-  const query = town ? 'Primary health centres near ' + town + ', India' : 'Primary health centres near me';
-  const params = new URLSearchParams({api:'1',query});
-  window.open('https://www.google.com/maps/search/?' + params, '_blank', 'noopener,noreferrer');
-  $('#location-modal details').open = true;
-  $('#manual-facility input').focus();
-}
-
-async function renderPhcMap(container, phc, town = '') {
-  const place = googlePlaceId(phc);
-  const label = place ? phc.name : tr('Health centres in India','भारत में स्वास्थ्य केंद्र','भारतातील आरोग्य केंद्रे');
-  const query = town ? 'Primary health centres near ' + town + ', India' : 'Primary health centres in India';
-  const link = document.createElement('a');
-  const params = new URLSearchParams({api:'1', query:place ? phc.name : query});
-  if (place) params.set('query_place_id', place);
-  link.href = 'https://www.google.com/maps/search/?' + params;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.textContent = tr('Open Google Maps ↗','Google Maps खोलें ↗','Google Maps उघडा ↗');
-
-  const heading = document.createElement('div');
-  heading.className = 'map-caption';
-  const name = document.createElement('strong');
-  name.textContent = label;
-  heading.append(name,link);
-  const map = document.createElement('div');
-  map.className = 'map-frame';
-  container.replaceChildren(heading,map);
-  embedConfig ??= visitAPI('maps/config').catch(() => null);
-  const config = await embedConfig;
-  externalSearch = !(config?.searchEnabled ?? config?.embedKey);
-  if (!config?.embedKey) embedConfig = null;
-  if (map.parentNode !== container) return;
-  if (container.id === 'phc-map' && externalSearch) {
-    $('#map-notice').textContent = tr(
-      'Search in Google Maps, then return here and enter the centre’s name and village to select it.',
-      'Google Maps में खोजें। फिर यहाँ लौटकर केंद्र का नाम और गाँव दर्ज करें।',
-      'Google Maps मध्ये शोधा. नंतर येथे परत येऊन केंद्राचे नाव व गाव भरा.');
-    $('#place-search button').textContent = tr('Search ↗','खोजें ↗','शोधा ↗');
-    $('#detect-location').textContent = tr('Find PHCs near me on Google Maps ↗','Google Maps पर नज़दीकी केंद्र खोजें ↗','Google Maps वर जवळची केंद्रे शोधा ↗');
-    if (!config?.embedKey) {
-      container.replaceChildren();
-      return;
-    }
-  }
-  if (!config?.embedKey || !navigator.onLine) {
-    map.className = 'map-fallback';
-    map.textContent = container.id === 'facility-info'
-      ? tr('Map unavailable. You can still book a visit.','नक्शा उपलब्ध नहीं है। आप फिर भी मुलाकात बुक कर सकते हैं।','नकाशा उपलब्ध नाही. तरीही तुम्ही भेट ठरवू शकता.')
-      : tr('Map unavailable. Search above or enter the facility manually.','नक्शा उपलब्ध नहीं है। ऊपर खोजें या केंद्र का नाम खुद दर्ज करें।','नकाशा उपलब्ध नाही. वर शोधा किंवा केंद्राचे नाव स्वतः भरा.');
-    return;
-  }
-  const url = new URL('https://www.google.com/maps/embed/v1/' + (place ? 'place' : 'search'));
-  url.search = new URLSearchParams({key:config.embedKey, language:state.language, region:'IN',
-    q:place ? 'place_id:' + place : query});
-  const frame = document.createElement('iframe');
-  frame.title = 'Google Maps · ' + label;
-  frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  frame.allowFullscreen = true;
-  frame.loading = 'lazy';
-  frame.src = url.href;
-  map.append(frame);
 }
 
 window.openPhcMap = () => {
@@ -106,71 +35,59 @@ window.openPhcMap = () => {
     $('div',section).replaceChildren(...data.map(phc => {
       const button = document.createElement('button');
       button.className = 'phc-option';
-      button.textContent = phc.name + ' · Visit pass lookup';
+      button.textContent = phc.name + ' · ' + tr('Visit pass lookup','विज़िट पास जाँच','भेट पास तपासणी');
       button.onclick = () => selectPhc(phc);
       return button;
     }));
     section.hidden = !data.length;
   }).catch(() => { section.hidden = true; });
   $('#map-notice').textContent = tr(
-    'Google Maps receives your search or location. Only the selected facility is saved to your account.',
-    'Google Maps को आपकी खोज या स्थान मिलता है। खाते में सिर्फ चुना हुआ केंद्र सहेजा जाता है।',
-    'Google Maps ला तुमचा शोध किंवा स्थान मिळते. खात्यात फक्त निवडलेले केंद्र जतन केले जाते.');
-  renderPhcMap($('#phc-map'),currentUser?.selectedPhc);
+    'Use my location shares your approximate location with OpenStreetMap’s Overpass service to find nearby clinics and hospitals. You can also enter a facility manually.',
+    'नज़दीकी क्लिनिक और अस्पताल खोजने के लिए “मेरे स्थान का उपयोग करें” आपका अनुमानित स्थान OpenStreetMap की Overpass सेवा से साझा करता है। आप केंद्र का नाम खुद भी भर सकते हैं।',
+    'जवळचे दवाखाने व रुग्णालये शोधण्यासाठी “माझे स्थान वापरा” तुमचे अंदाजे स्थान OpenStreetMap च्या Overpass सेवेला पाठवते. तुम्ही केंद्राचे नाव स्वतःही भरू शकता.');
 };
 
-async function searchFacilities(q) {
-  if (externalSearch) return openGoogleSearch(q);
+async function searchFacilities() {
   const status = $('#location-status');
-  const buttons = $$('#detect-location,#place-search button');
-  buttons.forEach(b => b.disabled = true);
+  const button = $('#detect-location');
+  button.disabled = true;
   $('#phc-options').replaceChildren();
   $('.map-attribution').hidden = true;
   status.textContent = translate('Finding facilities…');
   const userId = currentUser?.patientId;
   try {
-    const params = new URLSearchParams();
-    if (q) params.set('q',q);
-    else {
-      if (!navigator.geolocation) throw new Error('Location unavailable');
-      const pos = await new Promise((resolve,reject) => navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:9000}));
-      params.set('lat',pos.coords.latitude.toFixed(4));
-      params.set('lng',pos.coords.longitude.toFixed(4));
-    }
-    const {data,place} = await visitAPI('facilities/nearby?' + params);
+    const pos = await new Promise((resolve,reject) =>
+      navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:9000,maximumAge:120000}));
     if (currentUser?.patientId !== userId) return;
-    status.textContent = data.length ? tr('Choose a facility','केंद्र चुनें','केंद्र निवडा') + (place ? ' · ' + place : '') : translate('No results. Try a nearby town or enter the facility manually.');
-    $('.map-attribution').hidden = !data.length;
-    renderPhcMap($('#phc-map'),data[0],q);
+    const params = new URLSearchParams({
+      lat:pos.coords.latitude.toFixed(3),lng:pos.coords.longitude.toFixed(3)
+    });
+    const {data} = await visitAPI('facilities/nearby?' + params);
+    if (currentUser?.patientId !== userId) return;
+    if (!data.length) {
+      status.textContent = tr('No results. Enter a facility manually.','कोई परिणाम नहीं मिला। केंद्र का नाम खुद भरें।','निकाल मिळाले नाहीत. केंद्राचे नाव स्वतः भरा.');
+      $('#location-modal details').open = true;
+      return;
+    }
+    status.textContent = translate('Choose a facility');
+    $('.map-attribution').hidden = false;
     for (const phc of data) {
       const row = document.createElement('div');
       row.innerHTML = '<button class="phc-option" type="button"><strong></strong><small></small></button>';
       $('strong',row).textContent = phc.name;
-      $('small',row).textContent = [phc.address, Number.isFinite(phc.distanceKm) ? phc.distanceKm.toFixed(1) + tr(' km',' किमी',' किमी') : ''].filter(Boolean).join(' · ');
+      $('small',row).textContent = phc.distanceKm.toFixed(1) + tr(' km',' किमी',' किमी');
       $('button',row).onclick = () => selectPhc(phc);
-      if (googlePlaceId(phc)) {
-        const preview = document.createElement('button');
-        preview.className = 'text-btn';
-        preview.type = 'button';
-        preview.textContent = tr('View map','नक्शा देखें','नकाशा पाहा');
-        preview.onclick = () => {
-          renderPhcMap($('#phc-map'),phc);
-          $('#phc-map').scrollIntoView({block:'nearest'});
-        };
-        row.append(preview);
-      }
       $('#phc-options').append(row);
     }
-    if (data.length) $('#location-status').scrollIntoView({block:'nearest'});
+    status.scrollIntoView({block:'nearest'});
   } catch (error) {
     if (currentUser?.patientId !== userId) return;
-    if (q) renderPhcMap($('#phc-map'),null,q);
-    status.textContent = error.code || (!q && !navigator.geolocation)
-      ? tr('Location unavailable. Search by town or enter a facility manually.','स्थान नहीं मिला। शहर खोजें या केंद्र का नाम खुद दर्ज करें।','स्थान मिळाले नाही. शहर शोधा किंवा केंद्राचे नाव स्वतः भरा.')
-      : tr('Search unavailable. Enter your facility above to continue.','खोज उपलब्ध नहीं है। जारी रखने के लिए ऊपर केंद्र का नाम दर्ज करें।','शोध उपलब्ध नाही. पुढे जाण्यासाठी वर केंद्राचे नाव भरा.');
+    status.textContent = error.code || !navigator.geolocation
+      ? tr('Location unavailable. Enter a facility manually.','स्थान नहीं मिला। केंद्र का नाम खुद भरें।','स्थान मिळाले नाही. केंद्राचे नाव स्वतः भरा.')
+      : tr('Search unavailable. Enter a facility manually.','खोज उपलब्ध नहीं है। केंद्र का नाम खुद भरें।','शोध उपलब्ध नाही. केंद्राचे नाव स्वतः भरा.');
     $('#location-modal details').open = true;
   } finally {
-    buttons.forEach(b => b.disabled = false);
+    button.disabled = false;
   }
 }
 
@@ -188,7 +105,7 @@ async function selectPhc(phc) {
     closeOverlay('location');
     await refreshQueue();
   } catch (error) {
-    $('#location-status').textContent = 'Could not save facility. ' + error.message;
+    $('#location-status').textContent = tr('Could not save facility. Try again when connected.','केंद्र नहीं सहेजा गया। इंटरनेट मिलने पर फिर प्रयास करें।','केंद्र जतन झाले नाही. इंटरनेट आल्यावर पुन्हा प्रयत्न करा.');
   }
 }
 
@@ -337,8 +254,6 @@ function resetVisits() {
   $('#visit-status').textContent = $('#location-status').textContent = '';
   $('#phc-options').replaceChildren();
   $('.map-attribution').hidden = true;
-  $('#phc-map').replaceChildren();
-  $('#place-search').reset();
   $('#manual-facility').reset();
   state.socket?.disconnect();
   state.socket = null;
@@ -353,7 +268,6 @@ function initRealtimeQueue() {
 
 document.addEventListener('DOMContentLoaded',() => {
   $('#choose-facility').onclick = () => openModal('location');
-  $('#place-search').onsubmit = event => {event.preventDefault(); searchFacilities($('#place-search input').value.trim());};
   $('#manual-facility').onsubmit = event => {event.preventDefault(); selectPhc({name:$('#manual-facility input').value.trim()});};
   $('#queue-refresh').onclick = fetchQueue;
   const preview = $('[data-view="teleconsult"]');

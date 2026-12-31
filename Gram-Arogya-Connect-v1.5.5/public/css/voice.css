@@ -31,5 +31,9 @@
 }
 @media (max-height:510px) {
   .assistant-drawer { grid-template-rows:auto minmax(120px,1fr) auto auto auto }
-  .assistant-drawer .suggestion-chips { visibility:hidden; height:0 }
+
 }
+
+.assistant-drawer .suggestion-chips button { flex:1 1 28%; min-width:0; overflow-wrap:anywhere; line-height:1.25 }
+.assistant-drawer [data-intent="emergency"] { color:var(--red); font-weight:650 }
+.chat-message { overflow-wrap:anywhere }

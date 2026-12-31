@@ -36,12 +36,14 @@ test('worker-safe catalog resolves only installed exact phrases in the right lan
 test('translated suggestions select matching phrases and private replies stay dynamic', () => {
   const messages = [];
   const ctx = vm.createContext({
-    window:{}, state:{language:'en'}, viewMeta:{appointments:[],medicines:[],records:[],triage:[]},
+    currentUser:{role:'patient'}, window:{}, state:{language:'en'}, viewMeta:{appointments:[],medicines:[],records:[],triage:[]},
     translate:text=>text, appendChat:text=>messages.push(text),
-    document:{createElement:()=>({scrollIntoView(){}})}, $:()=>({append(){}})
+    document:{createElement:()=>({dataset:{}})}, $:()=>({append(){},replaceChildren(){}})
   });
   load(ctx,'phrases.js');
   load(ctx,'care.js');
+  load(ctx,'sunita.js');
+  load(ctx,'guide.js');
   const prompts = {
     en:['Book a PHC visit','Medicine reminder','Health records','Hello'],
     hi:['PHC अपॉइंटमेंट लें','दवा की याद','स्वास्थ्य रिकॉर्ड','नमस्ते'],
@@ -52,7 +54,7 @@ test('translated suggestions select matching phrases and private replies stay dy
     const phrases = ctx.SunitaPhrases.texts[lang];
     ctx.greetAssistant();
     assert.equal(messages.pop(), phrases.greeting);
-    for (const [id, query] of Object.entries({booking, reminders, records, greeting, fallback:'?'})) {
+    for (const [id, query] of Object.entries({booking, reminders, records, greeting, fallback:'Should I double my dose?'})) {
       ctx.answerAssistant(query);
       assert.equal(messages.pop(), phrases[id]);
     }
@@ -61,7 +63,7 @@ test('translated suggestions select matching phrases and private replies stay dy
     nextVisit = {facility:'Private Clinic',date:'2030-12-10',slot:'12:00'};
     household = {active:0, people:[{reminders:[{name:'Example',time:'17:00'}]}]};
   `,ctx);
-  ctx.answerAssistant('PHC भेट बुक करा');
+  ctx.answerAssistant('माझी अपॉइंटमेंट कधी आहे?');
   ctx.answerAssistant('औषध आठवण');
   assert.deepEqual(messages,['Private Clinic · 2030-12-10 · 12:00','17:00 Example']);
   for (const message of messages) assert.equal(ctx.SunitaPhrases.id('mr',message),null);

@@ -13,19 +13,11 @@
 #location-modal .modal__panel { width:min(100%,650px); max-height:92dvh; overflow:auto; }
 #location-status:empty,#phc-options small:empty { display:none; }
 #phc-options > div { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line); padding:8px 0; }
-#phc-options .text-btn { flex:none; font-size:.9rem; }
 #phc-options .phc-option:hover { border-color:var(--green); }
-.map-caption { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin:6px 0 10px; font-size:.9rem; }
-.map-caption strong { flex:1 1 140px; }
-.map-caption a { text-decoration:underline; text-underline-offset:4px; }
-.map-frame,.map-fallback { border:1px solid var(--line); border-radius:16px; background:var(--canvas); overflow:hidden; }
-.map-frame,.map-frame iframe { width:100%; height:clamp(212px,31vh,320px); display:block; }
-.map-frame iframe { border:0; }
-.map-fallback { padding:14px 16px; font-size:.94rem; color:var(--muted); }
 .map-attribution { color:var(--ink); font:500 14px Arial,sans-serif; }
 #phc-options .phc-option { width:100%; color:var(--ink); background:var(--canvas); }
-#location-modal a,#facility-info a { color:var(--green); font-weight:700; }
-#facility-info small,#phc-options small { display:block; margin:4px 0 0; }
+#location-modal a { color:var(--green); font-weight:700; }
+#phc-options small { display:block; margin:4px 0 0; }
 #visit-status:empty { display:none; }
 #visit-status,#visit-for,#slot-options { font-size:.9rem; color:var(--muted); }
 #slot-options { display:flex; flex-wrap:wrap; }

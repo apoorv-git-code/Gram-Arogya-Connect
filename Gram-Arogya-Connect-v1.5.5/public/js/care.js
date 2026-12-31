@@ -142,9 +142,6 @@ function refreshMember() {
   renderMedicines();
   renderScans();
 }
-function greetAssistant(){
-  appendChat(SunitaPhrases.texts[state.language].greeting,'guide');
-}
 function switchMember(index) {
   if (!household.active) primaryProfile = state.profile;
   household.active = index;
@@ -402,31 +399,6 @@ async function addScan(e){
     renderScans();
   }catch{showToast('Cannot read scan','Choose a JPEG, PNG or WebP under 12 MB.','!');}
 }
-function answerAssistant(message){
-  const text=message.toLowerCase();
-  const phrases=SunitaPhrases.texts[state.language];
-  let view='triage', response=phrases.fallback;
-  if(/\b(book|visits?|appointments?|phc)\b|भेट|बुक|मुलाकात|अपॉ[इई](ंट|न्ट|न्मेंट)/.test(text)){
-    view='appointments';
-    response=nextVisit ? [nextVisit.facility,nextVisit.date,nextVisit.slot].join(' · ') : phrases.booking;
-  }else if(/medicine|dose|दवा|औषध|remind|रिमाइंड|रिमाइन्ड|आठवण|गोळी/.test(text)){
-    view='medicines';
-    response=daily().map(r=>r.time+' '+r.name).join('\n') || phrases.reminders;
-  }else if(/record|रिकॉर्ड|रेकॉर्ड|नोंदी|passport|पासपोर्ट/.test(text)){
-    view='records';
-    response=phrases.records;
-  }else if(/^(hello|hi|namaste|नमस्ते|नमस्कार|हैलो|हॅलो)[.!?।\s]*$/.test(text.trim())){
-    view=null;
-    response=phrases.greeting;
-  }
-  appendChat(response,'guide');
-  window.SunitaVoice?.reply();
-  if (!view) return;
-  const b=document.createElement('button');
-  b.className='care-row';b.textContent=translate(viewMeta[view][1])+' →';
-  b.onclick=()=>{closeOverlay('assistant');navigate(view);};
-  $('#chat-log').append(b); b.scrollIntoView({block:'nearest'});
-}
 function refreshLabels(){
   const reg=authMode==='register';
   $('#auth-forgot').hidden=reg;
@@ -443,7 +415,7 @@ function refreshLabels(){
     el.setAttribute('aria-label',translate(el.dataset.initialLabel));
   });
   const log = $('#chat-log');
-  if (currentUser && log.childElementCount === 1 && log.firstElementChild.lang !== languageConfig[state.language].locale) {
+  if (currentUser && log.firstElementChild?.lang !== languageConfig[state.language].locale) {
     log.replaceChildren();
     greetAssistant();
   }

@@ -328,7 +328,6 @@ function bindActions() {
     navigate('appointments');
     showToast(translate('Appointments'), translate('Choose a date'));
   });
-  $$('.suggestion-chips button').forEach(button => button.addEventListener('click', () => answerAssistant(button.textContent)));
 
 }
 

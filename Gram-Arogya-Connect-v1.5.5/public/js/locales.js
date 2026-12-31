@@ -123,8 +123,6 @@ Object.assign(phraseBook, {
   'Failed to fetch': ['कनेक्शन जाँचकर फिर कोशिश करें', 'जोडणी तपासून पुन्हा प्रयत्न करा'],
   'FIND CARE': ['स्वास्थ्य केंद्र खोजें', 'आरोग्य केंद्र शोधा'],
   'Close': ['बंद करें', 'बंद करा'],
-  'Village, town or PIN code': ['गाँव, शहर या पिन कोड', 'गाव, शहर किंवा पिन कोड'],
-  'Search': ['खोजें', 'शोधा'],
   'Use my location': ['मेरे स्थान का उपयोग करें', 'माझे स्थान वापरा'],
   'Enter a facility manually': ['खुद केंद्र दर्ज करें', 'स्वतः केंद्र नोंदवा'],
   'Facility name and village': ['केंद्र का नाम और गाँव', 'केंद्राचे नाव आणि गाव'],
@@ -163,10 +161,6 @@ Object.assign(phraseBook, {
   "Finding facilities…": [
     "केंद्र खोज रहे हैं…",
     "केंद्रे शोधत आहोत…"
-  ],
-  "No results. Try a nearby town or enter the facility manually.": [
-    "पास का शहर खोजें या नाम भरें।",
-    "जवळचे गाव शोधा किंवा नाव भरा."
   ],
   "No times available. Try another date.": [
     "समय उपलब्ध नहीं। दूसरी तारीख चुनें।",

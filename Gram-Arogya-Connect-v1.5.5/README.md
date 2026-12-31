@@ -21,7 +21,7 @@ Open http://localhost:4000. Use HTTPS for remote access, set NODE_ENV=production
 
 ## What to try
 
-- Choose English, Hindi or Marathi before sign-in. Register, sign in and select a PHC by location, town or manual entry. Searches use Google Places. Some dynamic messages remain in English.
+- Choose English, Hindi or Marathi before sign-in. Register, sign in and select a PHC from participating facilities, by location or by manual entry. Some dynamic messages remain in English.
 - Save a dated visit and open its token QR. The queue represents app reservations only. Check with the facility directly. Existing undated rows stay in MongoDB and cannot be placed on a calendar without a date.
 - Use the family selector to add an authorized dependent on this device. Use distinct names. Appointments store the dependent name under the account. The account holder controls all bookings. Dependent profiles, daily checklists and prescription photos stay in encrypted browser storage tied to the account password. Clearing browser storage or losing the original password can lose them. Photos are compressed copies. Keep originals.
 - Open Records to print a summary or save one encrypted offline passport per browser. Unlock it on the login screen using the separate passphrase. Saving replaces the last snapshot. Refresh it after a change. Offline reopening requires an earlier successful app-shell installation.
@@ -29,16 +29,21 @@ Open http://localhost:4000. Use HTTPS for remote access, set NODE_ENV=production
 - More includes device preview, family, Sunita Tai, dark mode, low-data mode and logout. Low-data mode stops live queue updates. Refresh manually. Browser dictation and speech vary by device. Reminders operate inside the app. Sunita Tai offers navigation help only.
 - Visit notes are for clinician review. Camera and microphone checks are local previews. Emergency links open the dialler. There is no ambulance dispatch, live remote consultation, automated diagnosis or prescription OCR.
 
-## Google Maps in Find PHC
+## Finding a PHC
 
-No keys are required for the default flow. Search by town or choose nearby PHCs to open Google Maps. Return to the picker and enter the name and village. Maps URLs do not return selections to the app.
+Choose a participating facility or enter its name and village manually. Neither option needs a map provider or a key. Only participating facilities support desk lookup.
 
-For optional embedded maps and automatic listings, enable Maps Embed API and Places API (New) in a billing-enabled Google Cloud project. Set these values in the local .env and hosting environment, then restart the app.
+**Use my location** requests browser permission and sends rounded coordinates through the app server to the public OpenStreetMap Overpass service. Results include nearby clinics and hospitals and may be incomplete. Verify availability with the facility directly. If location access or the directory is unavailable, enter the name and village manually. Only the selected facility name and identifier are saved by this picker.
 
-- GOOGLE_MAPS_EMBED_KEY is visible in the browser. Restrict it to Maps Embed API and the exact website referrers used for the app, including http://127.0.0.1:4001/* for this preview if needed.
-- GOOGLE_MAPS_SERVER_KEY stays on the server. Restrict it to Places API (New) and the server's outbound IPs. Set request quotas before enabling live traffic. Never reuse the embed key for this setting.
+Directory data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-Google receives map requests and submitted searches or device coordinates. Do not enter patient details in facility searches. Manual entry remains available without keys. Review Google Maps Platform terms and publish appropriate user terms and privacy disclosures before launch.
+## Sunita Tai 2.0
+
+Choose a topic in the assistant drawer or type a request in English, Hindi or Marathi. The local router also recognizes selected Romanized phrases. Use Visits for passes and cancellations, Records for sharing and the offline passport, or Find PHC for the facility picker. Opening a screen never books, cancels, shares or calls on your behalf.
+
+No chatbot service receives messages. Optional browser dictation may use the device provider’s speech service after permission. The assistant cannot diagnose, recommend a dose, monitor messages or dispatch help. Emergency help stays available even when a phrase is not recognized. Switching profiles or interface languages resets the conversation.
+
+Run `node --test tests/*.js` for automated checks. With Edge and the existing QA dependencies, run `node .qa/sunita.cjs` to test the three languages with synthetic data and external traffic blocked.
 
 ## Field operations
 

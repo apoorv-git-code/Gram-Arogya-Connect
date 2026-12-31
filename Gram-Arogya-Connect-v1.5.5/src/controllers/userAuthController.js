@@ -49,7 +49,7 @@ async function saveLocation(req,res,next){try{const {lat,lng,accuracy,selectedPh
     const name = typeof selectedPhc.name === 'string' && selectedPhc.name.trim();
     const id = selectedPhc.id || '';
     const partner = require('./partnerController').partners().find(p => p.id === id && p.name === name);
-    if (!partner && (!name || name.length > 200 || (id && (typeof id !== 'string' || !/^google-[\w-]{1,255}$/.test(id))))) {
+    if (!partner && (!name || name.length > 200 || (id && (typeof id !== 'string' || !/^osm-(?:node|way|relation)-\d+$/.test(id))))) {
       return res.status(400).json({success:false,message:'Choose a valid facility.'});
     }
     req.user.selectedPhc = id ? {id,name} : {name};
