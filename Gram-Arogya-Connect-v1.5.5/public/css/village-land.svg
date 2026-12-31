@@ -12,16 +12,18 @@
   </g>
  </defs>
  <style>#hint:target { display:none }</style>
- <path id="hint" d="M155 80q12-3 21 7 2-14 14-18m25-33q12-2 20 10 3-12 15-15m-21 44q11-2 17 9 5-14 17-15" fill="none" stroke="#f4e9ba" stroke-linecap="round" stroke-width="3"/>
+ <path id="hint" class="birds" d="M155 80q12-3 21 7 2-14 14-18m25-33q12-2 20 10 3-12 15-15m-21 44q11-2 17 9 5-14 17-15" fill="none" stroke="#f4e9ba" stroke-linecap="round" stroke-width="3"/>
+ <g class="stars" fill="#fff7d8" opacity="0"><circle cx="60" cy="40" r="2" style="animation-delay:-0.0s"/><circle cx="130" cy="22" r="1.5" style="animation-delay:-0.7s"/><circle cx="215" cy="52" r="2" style="animation-delay:-1.4s"/><circle cx="268" cy="18" r="1.5" style="animation-delay:-2.1s"/><circle cx="312" cy="66" r="1.5" style="animation-delay:-2.8s"/><circle cx="478" cy="28" r="2" style="animation-delay:-3.5s"/><circle cx="525" cy="62" r="1.5" style="animation-delay:-4.2s"/><circle cx="570" cy="24" r="2" style="animation-delay:-4.9s"/></g>
+ <g class="clouds" fill="#fff" opacity=".22"><g transform="translate(40 45)"><path class="cloud" d="M0 20q4-14 20-11 8-15 26-6 18-2 17 17z"/></g><g transform="translate(470 30) scale(.7)"><path class="cloud slow" d="M0 20q4-14 20-11 8-15 26-6 18-2 17 17z"/></g></g>
  <path fill="#76b49b" d="M0 191Q94 127 180 133T367 151Q408 135 477 101T600 88V330H0Z"/>
  <path fill="#499982" d="M0 180Q104 98 254 169T600 112V330H0Z"/>
  <path fill="#98bf7f" d="M0 216Q196 154 329 190T600 189V330H0Z"/>
  <use href="#home" transform="translate(86 194) scale(.76)"/>
  <use href="#home" transform="translate(148 201) scale(.6)"/>
- <use href="#tree" transform="translate(75 189) scale(.62)"/>
- <use href="#tree" transform="translate(250 185) scale(.79)"/>
- <use href="#tree" transform="translate(498 181) scale(1.22)"/>
- <use href="#tree" transform="translate(564 180) scale(.89)"/>
+ <g transform="translate(75 189) scale(.62)"><use class="sway" href="#tree"/></g>
+ <g transform="translate(250 185) scale(.79)"><use class="sway" href="#tree"/></g>
+ <g transform="translate(498 181) scale(1.22)"><use class="sway" href="#tree"/></g>
+ <g transform="translate(564 180) scale(.89)"><use class="sway" href="#tree"/></g>
  <path fill="#ffedc5" d="M278 141h189v64H278z"/>
  <path fill="#c76846" d="M264 148l16-27h178l23 27z"/>
  <path fill="#337461" d="M291 162h18v21h-18zm26 0h18v21h-18zm96 0h18v21h-18zm26 0h18v21h-18z"/>
@@ -34,6 +36,8 @@
  <path fill="#186557" d="M600 195Q410 211 235 330H600Z"/>
  <path fill="#ffe5a8" d="M360 204C530 243 240 251 252 330H141C176 254 512 244 369 204Z"/>
  <path fill="none" stroke="#8cb57a" stroke-width="4" d="M0 222q126-4 251 47M0 246q124-3 215 38M600 222q-117 16-231 108M600 244q-111 26-174 86"/>
- <use href="#tree" transform="translate(576 283) scale(.76)"/>
+ <g transform="translate(576 283) scale(.76)"><use class="sway" href="#tree"/></g>
  <path fill="#114d44" d="M0 259Q90 247 158 330H0Zm600-4Q518 256 429 330h171Z"/>
+ <g class="lamps" fill="#ffd36b" opacity="0"><path d="M291 162h18v21h-18zm26 0h18v21h-18zm96 0h18v21h-18zm26 0h18v21h-18zM356 166h33v40h-33z"/><path transform="translate(86 194) scale(.76)" d="M13 0v-21h13V0m23-12v-10h10v10m6 0v-10h10v10"/><path transform="translate(148 201) scale(.6)" d="M13 0v-21h13V0m23-12v-10h10v10m6 0v-10h10v10"/></g>
+ <g class="smoke" fill="#fff" opacity=".35"><circle cx="131" cy="152" r="4"/><circle cx="131" cy="152" r="4" style="animation-delay:-1.6s"/><circle cx="131" cy="152" r="4" style="animation-delay:-3.2s"/></g>
 </svg>

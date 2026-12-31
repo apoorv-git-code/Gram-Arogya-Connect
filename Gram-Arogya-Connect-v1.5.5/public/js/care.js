@@ -312,14 +312,17 @@ function toggleTheme() {
   sunburst?.remove();
   localStorage.setItem('gac-theme', theme);
   if (currentUser && $('[data-view="home"]').classList.contains('is-active')) dismissThemeHint();
-  const apply = () => { root.dataset.theme = theme; pendingTheme = ''; };
+  const swap = () => { root.dataset.theme = theme; pendingTheme = ''; };
+  // Cross-fade the page colours where the browser supports it.
+  const apply = () => !still && theme === 'dark' && document.startViewTransition
+    ? document.startViewTransition(swap) : swap();
   pendingTheme = theme;
   root.classList.toggle('sky-animate', !still);
   renderThemeControls();
   if (still) apply();
   // Sunset: darken once the sun is down. Sunrise: moon sets, sun rises, then one burst of light.
-  else if (theme === 'dark') themeTimer = setTimeout(apply, 550);
-  else themeTimer = setTimeout(() => sunrise(apply), 850);
+  else if (theme === 'dark') themeTimer = setTimeout(apply, 700);
+  else themeTimer = setTimeout(() => sunrise(apply), 1000);
 }
 
 function sunrise(apply) {
@@ -334,9 +337,9 @@ function sunrise(apply) {
   document.body.append(burst);
   if (!burst.animate) { burst.remove(); apply(); return; }
   burst.animate([{clipPath: `circle(0% at ${at})`}, {clipPath: `circle(150% at ${at})`}],
-    {duration: 500, easing: 'ease-in', fill: 'forwards'}).onfinish = () => {
+    {duration: 700, easing: 'cubic-bezier(.55,0,.45,1)', fill: 'forwards'}).onfinish = () => {
     apply();
-    burst.animate([{opacity: 1}, {opacity: 0}], {duration: 600, easing: 'ease-out', fill: 'forwards'})
+    burst.animate([{opacity: 1}, {opacity: 0}], {duration: 900, easing: 'ease-in-out', fill: 'forwards'})
       .onfinish = () => burst.remove();
   };
 }
@@ -471,7 +474,21 @@ function refreshLabels(){
   }
   window.SunitaVoice?.init();
 }
+// Inline the cached scenery so its parts can move. The CSS background remains the fallback.
+async function animateScenery() {
+  if (lowData()) return;
+  try {
+    const response = await fetch('/css/village-land.svg');
+    if (!response.ok) return;
+    const source = (await response.text()).replace(/<style>[^<]*<\/style>/, '');
+    $$('.theme-land').forEach((land, i) => {
+      land.innerHTML = source.replace(/(id="|href="#)(tree|home|hint)/g, `$1$2-${i}`);
+      land.classList.add('is-live');
+    });
+  } catch {}
+}
 function initCare(){
+  animateScenery();
   document.documentElement.dataset.theme=localStorage.getItem('gac-theme') || '';
   $$('.theme-sun').forEach(sun => sun.onclick = toggleTheme);
   $('#theme-hint').hidden = Boolean(localStorage.getItem('gac-theme-hint-dismissed'));

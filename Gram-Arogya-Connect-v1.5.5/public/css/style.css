@@ -475,13 +475,37 @@ button.is-selected { border-color: var(--green); }
 :root[data-sky=dark] .theme-sun::after { transform: translateY(-30%); visibility: visible; }
 .theme-land { position: absolute; inset: 0; pointer-events: none; background: url(village-land.svg) center / 100% 100% no-repeat; }
 #theme-hint { z-index: 1; }
-.sky-animate .theme-sun::before { transition: transform .55s ease-out .4s, visibility 0s .4s; }
-.sky-animate .theme-sun::after { transition: transform .45s ease-in, visibility 0s .45s; }
-.sky-animate[data-sky=dark] .theme-sun::before { transition: transform .55s ease-in, visibility 0s .55s; }
-.sky-animate[data-sky=dark] .theme-sun::after { transition: transform .7s ease-out .5s, visibility 0s .5s; }
+.sky-animate .theme-sun::before { transition: transform .8s cubic-bezier(.22,.8,.3,1) .35s, visibility 0s .35s; }
+.sky-animate .theme-sun::after { transition: transform .6s cubic-bezier(.5,0,.75,.4), visibility 0s .6s; }
+.sky-animate[data-sky=dark] .theme-sun::before { transition: transform .8s cubic-bezier(.45,0,.7,.45), visibility 0s .8s; }
+.sky-animate[data-sky=dark] .theme-sun::after { transition: transform 1.1s cubic-bezier(.22,.8,.3,1) .6s, visibility 0s .6s; }
 .sunburst { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
 .low-data .theme-land { display: none; }
 .low-data .theme-sun::before { box-shadow: none; }
 .low-data .theme-sun::after { box-shadow: inset -11px 5px 0 0 #eef2ff; }
 .low-data[data-sky=dark] .theme-sun { background: #0d2f3a; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .theme-sun::before, .theme-sun::after { transition: none !important; } }
+
+/* Living scenery. Only transform and opacity animate continuously. */
+.theme-land.is-live { background: none !important; }
+.theme-land svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.theme-land svg > :not(defs,.stars,.lamps,.birds) { transition: filter 1.2s ease; }
+.theme-land .stars, .theme-land .lamps { transition: opacity 1.2s ease; }
+:root[data-sky=dark] .theme-land svg > :not(defs,.stars,.lamps,.birds) { filter: brightness(.62) saturate(.8); }
+:root[data-sky=dark] .theme-land :is(.stars,.lamps) { opacity: 1; }
+:root[data-sky=dark] .theme-land .birds { opacity: 0; }
+:root:not(.low-data) .has-sky:has(#theme-hint:not([hidden])) .theme-land .birds { display: none; }
+.theme-land .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 5s ease-in-out infinite alternate; }
+.theme-land g:nth-of-type(even) > .sway { animation-duration: 6.5s; animation-delay: -3s; }
+.theme-land .birds { animation: glide 7s ease-in-out infinite alternate; }
+.theme-land .cloud { animation: drift 18s ease-in-out infinite alternate; }
+.theme-land .slow { animation-duration: 26s; animation-direction: alternate-reverse; }
+.theme-land .stars circle { animation: twinkle 3s ease-in-out infinite alternate; }
+.theme-land .smoke circle { transform-box: fill-box; animation: smoke 4.8s linear infinite; }
+@keyframes sway { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+@keyframes glide { from { transform: translate(-10px,3px); } to { transform: translate(22px,-9px); } }
+@keyframes drift { to { transform: translateX(55px); } }
+@keyframes twinkle { to { opacity: .25; } }
+@keyframes smoke { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(14px,-42px) scale(2.6); } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .7s; }
+@media (prefers-reduced-motion: reduce) { .theme-land * { animation: none !important; transition: none !important; } }

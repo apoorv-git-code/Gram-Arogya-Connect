@@ -3,7 +3,7 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261231-22';
+const CACHE = PREFIX + 'shell-20261231-23';
 // Revision 20 shipped the same recordings. Remove this shortcut when audio changes.
 const AUDIO_SOURCE = PREFIX + 'shell-20261231-20';
 importScripts('/js/phrases.js');
