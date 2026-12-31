@@ -23,6 +23,7 @@ async function scenario(browser, allowLocation, language) {
     if (url.pathname.startsWith('/socket.io/')) return route.fulfill({body:'',contentType:'text/javascript'});
     if (url.pathname === '/') return route.fulfill({path:resolve(root,'index.html')});
     if (/^\/(js|css|images)\//.test(url.pathname)) return route.fulfill({path:resolve(root,'.'+url.pathname)});
+    if (url.pathname === '/facilities-india.json') return route.fulfill({json:[]});
     if (!url.pathname.startsWith('/api/v1/')) return route.abort();
     const send = payload => route.fulfill({json:{success:true,...payload}});
     switch (url.pathname.slice(8)) {

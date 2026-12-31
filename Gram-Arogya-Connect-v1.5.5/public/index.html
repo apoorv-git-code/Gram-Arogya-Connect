@@ -309,7 +309,12 @@
       <p class="location-copy" id="map-notice"></p>
       <button id="detect-location" class="btn btn--quiet btn--wide" type="button">Use my location</button>
       <details><summary>Enter a facility manually</summary>
-        <form id="manual-facility" class="visit-search"><input aria-label="Facility name and village" placeholder="Facility name and village" maxlength="200" required><button class="btn btn--primary">Select</button></form>
+        <form id="manual-facility" class="visit-search">
+          <input role="combobox" aria-label="Facility name and village" placeholder="Facility name and village" aria-controls="facility-suggestions" aria-describedby="facility-hint" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="200" required>
+          <button class="btn btn--primary">Select</button>
+        </form>
+        <div id="facility-suggestions" role="listbox" aria-label="Facility name and village" hidden></div>
+        <small id="facility-hint" role="status"></small>
       </details>
       <div id="location-status" class="location-status" role="status"></div>
       <a class="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap contributors</a>

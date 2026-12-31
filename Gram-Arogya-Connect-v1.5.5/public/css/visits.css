@@ -9,6 +9,12 @@
 .visit-qr svg { width:116px; display:block; }
 .visit-search { margin:12px 0; }
 .visit-search input { width:100%; min-width:0; background:var(--canvas); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:13px; }
+#facility-suggestions { max-height:min(240px,32dvh); overflow-y:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); }
+#facility-suggestions [role=option] { padding:10px 13px; cursor:pointer; overflow-wrap:anywhere; }
+#facility-suggestions [role=option] + [role=option] { border-top:1px solid var(--line); }
+#facility-suggestions [role=option]:is(:hover,[aria-selected=true]) { background:var(--mint); color:var(--green); }
+#facility-suggestions small,#facility-hint { display:block; color:var(--muted); }
+#facility-hint:not(:empty) { margin:6px 0; }
 #location-modal summary { color:var(--green); cursor:pointer; padding:12px 0; }
 #location-modal .modal__panel { width:min(100%,650px); max-height:92dvh; overflow:auto; }
 #location-status:empty,#phc-options small:empty { display:none; }

@@ -33,6 +33,10 @@ Open http://localhost:4000. Use HTTPS for remote access, set NODE_ENV=production
 
 Choose a participating facility or enter its name and village manually. Neither option needs a map provider or a key. Only participating facilities support desk lookup.
 
+When entering a facility manually, type part of the name or district. Choose a suggestion with touch or the arrow keys and Enter, then press Select. Editing the text clears any linked facility ID. Manual names never grant partner lookup. Filtering runs locally. The app loads a compact public directory on demand and temporarily remembers public nearby choices for the same session for up to 30 minutes.
+
+The name index is adapted from National Informatics Centre HealthGIS and National Health Mission data, [2023 facilities snapshot and metadata](https://github.com/yashveeeeeeer/india-geodata/blob/main/data/healthcare/facilities/metadata.json), under the [Government Open Data License – India](https://data.gov.in/government-open-data-license-india). Coverage is partial and historical. Verify names and availability before travelling. No government endorsement is implied. To rebuild, download [the GeoJSON release](https://github.com/yashveeeeeeer/india-geodata/releases/tag/healthcare%2Ffacilities) and run `node scripts/build-facilities.js INDIA_HEALTH_FACILITIES_NIC.geojson`. This keeps distinct PHC, CHC, district and taluk hospital labels with districts and states and omits coordinates and source identifiers.
+
 **Use my location** requests browser permission and sends rounded coordinates through the app server to the public OpenStreetMap Overpass service. Results include nearby clinics and hospitals and may be incomplete. Verify availability with the facility directly. If location access or the directory is unavailable, enter the name and village manually. Only the selected facility name and identifier are saved by this picker.
 
 Directory data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

@@ -28,10 +28,182 @@ function updateVisitFacility(phc) {
   renderSlots();
 }
 
+// Keep typing local. An explicit option choice, never a name match, carries an ID.
+function bindFacilitySuggestions() {
+  const form = $('#manual-facility');
+  const input = $('input',form);
+  const list = $('#facility-suggestions');
+  const hint = $('#facility-hint');
+  let catalog, selected, matches = [], active = -1, visible = false;
+  let national, loadingNational = false;
+  const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+
+  // The static snapshot is fetched once, without a search term or account identifiers.
+  async function loadNational() {
+    loadingNational = true;
+    try {
+      const response = await fetch('/facilities-india.json',{credentials:'omit'});
+      if (!response.ok) throw Error();
+      const names = await response.json();
+      national = names.filter(name => typeof name === 'string' && name.trim() && name.length <= 200)
+        .map(name => ({name,search:normalize(name)}));
+    } catch {
+      national = [];
+    }
+    loadingNational = false;
+    render();
+  }
+
+  function hide() {
+    visible = false;
+    active = -1;
+    input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-expanded','false');
+    list.hidden = true;
+    list.replaceChildren();
+    hint.textContent = '';
+  }
+
+  function choose(row) {
+    selected = row;
+    input.value = row.name;
+    input.focus({preventScroll:true});
+    hide();
+    hint.textContent = row.source + ' · ' + tr('Press Select to confirm.','पुष्टि के लिए चुनें दबाएँ।','पुष्टीसाठी निवडा दाबा.');
+  }
+
+  function render() {
+    if (!visible) return;
+    const query = normalize(input.value);
+    const terms = query.split(' ');
+    const filter = search => terms.every(term => search.includes(term));
+    const previous = matches[active];
+    const rows = new Map();
+    function add(phc,source) {
+      if (!phc?.name || !filter(normalize(phc.name))) return;
+      const key = phc.id || phc.name;
+      if (!rows.has(key)) rows.set(key,{id:phc.id,name:phc.name,source});
+    }
+    const saved = currentUser?.selectedPhc;
+    const partner = tr('Participating facility','भाग लेने वाला केंद्र','सहभागी केंद्र');
+    // Saved manual names and retired directory IDs must not become partner bookings.
+    if (saved && !saved.id?.startsWith('partner-')) {
+      add({name:saved.name,id:saved.id?.startsWith('osm-') ? saved.id : undefined},
+        tr('Your saved facility','आपका सहेजा केंद्र','तुमचे जतन केलेले केंद्र'));
+    }
+    for (const phc of catalog.nearby) add(phc,phc.distanceKm.toFixed(1) + tr(' km',' किमी',' किमी'));
+    for (const phc of catalog.partners) add(phc,partner);
+    for (const phc of catalog.directory || []) add(phc,phc.id.startsWith('partner-') ? partner : 'OpenStreetMap');
+    matches = [...rows.values()].slice(0,6);
+    if (query.length >= 2 && matches.length < 6) {
+      if (!national && !loadingNational) loadNational();
+      const seen = new Set(matches.map(row => normalize(row.name)));
+      for (const row of national || []) {
+        if (seen.has(row.search) || !filter(row.search)) continue;
+        matches.push({name:row.name,source:'NIC · 2023',national:true});
+        seen.add(row.search);
+        if (matches.length === 6) break;
+      }
+    }
+    active = previous ? matches.findIndex(row => row.id === previous.id && row.name === previous.name) : -1;
+    input.removeAttribute('aria-activedescendant');
+    list.replaceChildren(...matches.map((row,i) => {
+      const option = document.createElement('div');
+      option.id = 'facility-option-' + i;
+      option.setAttribute('role','option');
+      option.setAttribute('aria-selected',String(i === active));
+      if (i === active) input.setAttribute('aria-activedescendant',option.id);
+      const source = document.createElement('small');
+      source.textContent = row.source;
+      option.append(row.name,source);
+      option.onclick = () => choose(row);
+      return option;
+    }));
+    list.hidden = matches.length === 0;
+    input.setAttribute('aria-expanded',String(!list.hidden));
+    if (matches.some(row => row.id?.startsWith('osm-'))) $('.map-attribution').hidden = false;
+    if (matches.some(row => row.national)) {
+      hint.textContent = tr('NIC directory · 2023 · Verify before visiting.','NIC निर्देशिका · 2023 · जाने से पहले पुष्टि करें।','NIC निर्देशिका · 2023 · जाण्यापूर्वी खात्री करा.');
+    } else if (matches.length) {
+      hint.textContent = tr('Choose a suggestion or enter your own facility.','सुझाव चुनें या अपने केंद्र का नाम लिखें।','सूचना निवडा किंवा तुमच्या केंद्राचे नाव लिहा.');
+    } else if (query.length < 2) {
+      hint.textContent = tr('Type at least two letters to search.','खोजने के लिए कम से कम दो अक्षर लिखें।','शोधण्यासाठी किमान दोन अक्षरे लिहा.');
+    } else if (!catalog.directory || loadingNational) {
+      hint.textContent = tr('Looking for suggestions…','सुझाव खोज रहे हैं…','सूचना शोधत आहोत…');
+    } else {
+      hint.textContent = tr('No matches. You can still enter a name and village.','कोई मिलान नहीं मिला। आप नाम और गाँव लिख सकते हैं।','जुळणारे केंद्र सापडले नाही. नाव आणि गाव लिहू शकता.');
+    }
+  }
+
+  function show() {
+    if (visible) return;
+    visible = true;
+    const session = catalog;
+    if (!session.requested) {
+      session.requested = true;
+      visitAPI('facilities/suggestions').then(({data}) => { session.directory = data; })
+        .catch(() => { session.directory = []; })
+        .finally(() => { if (catalog === session) render(); });
+    }
+    render();
+  }
+  input.onfocus = input.onclick = show;
+  input.oninput = () => {
+    selected = null;
+    active = -1;
+    visible = true;
+    render();
+  };
+  input.onblur = hide;
+  // Keep focus until click so closing the list cannot move the target under the pointer.
+  list.onpointerdown = $('button',form).onpointerdown = event => event.preventDefault();
+  input.onkeydown = event => {
+    if (event.isComposing) return;
+    if (event.key === 'Escape' && visible) {
+      event.preventDefault();
+      event.stopPropagation();
+      hide();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      show();
+      if (!matches.length) return;
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      active = active < 0 && delta < 0 ? matches.length - 1 : (active + delta + matches.length) % matches.length;
+      Array.from(list.children).forEach((el,i) => el.setAttribute('aria-selected',String(i === active)));
+      const option = list.children[active];
+      input.setAttribute('aria-activedescendant',option.id);
+      option.scrollIntoView({block:'nearest'});
+    } else if (event.key === 'Enter' && active >= 0) {
+      event.preventDefault();
+      choose(matches[active]);
+    }
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    hide();
+    selectPhc({name,id:selected?.name === name ? selected.id : undefined});
+  };
+  return {
+    reset() {
+      hide();
+      matches = [];
+      form.reset();
+      input.placeholder = translate('Facility name and village');
+      selected = null;
+      catalog = {partners:[],nearby:[]};
+    },
+    update(key,data) { catalog[key] = data; render(); }
+  };
+}
+
+let facilitySuggestions;
 window.openPhcMap = () => {
+  facilitySuggestions.reset();
   const section = $('#partner-list');
   section.hidden = true;
   visitAPI('facilities/partners').then(({data}) => {
+    facilitySuggestions.update('partners',data);
     $('div',section).replaceChildren(...data.map(phc => {
       const button = document.createElement('button');
       button.className = 'phc-option';
@@ -64,6 +236,7 @@ async function searchFacilities() {
     });
     const {data} = await visitAPI('facilities/nearby?' + params);
     if (currentUser?.patientId !== userId) return;
+    facilitySuggestions.update('nearby',data);
     if (!data.length) {
       status.textContent = tr('No results. Enter a facility manually.','कोई परिणाम नहीं मिला। केंद्र का नाम खुद भरें।','निकाल मिळाले नाहीत. केंद्राचे नाव स्वतः भरा.');
       $('#location-modal details').open = true;
@@ -254,7 +427,7 @@ function resetVisits() {
   $('#visit-status').textContent = $('#location-status').textContent = '';
   $('#phc-options').replaceChildren();
   $('.map-attribution').hidden = true;
-  $('#manual-facility').reset();
+  facilitySuggestions.reset();
   state.socket?.disconnect();
   state.socket = null;
   endConsultation();
@@ -268,7 +441,7 @@ function initRealtimeQueue() {
 
 document.addEventListener('DOMContentLoaded',() => {
   $('#choose-facility').onclick = () => openModal('location');
-  $('#manual-facility').onsubmit = event => {event.preventDefault(); selectPhc({name:$('#manual-facility input').value.trim()});};
+  facilitySuggestions = bindFacilitySuggestions();
   $('#queue-refresh').onclick = fetchQueue;
   const preview = $('[data-view="teleconsult"]');
   new MutationObserver(() => {if (!preview.classList.contains('is-active')) endConsultation();})

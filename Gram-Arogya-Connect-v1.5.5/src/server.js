@@ -53,6 +53,22 @@ app.use(['/doctor', '/doctor.html','/api'], (req,res,next) => {
 if (process.env.GAC_LOCAL_DEMO === '1') {
   app.use('/voice-preview', express.static(path.join(__dirname, '../.qa/voice-preview')));
 }
+// Optional public name index. No location, session or typed query is needed.
+app.get('/facilities-india.json', (req,res,next) => {
+  const file = path.join(__dirname,'data/facilities-india.json.gz');
+  res.vary('Accept-Encoding').type('application/json');
+  if (req.acceptsEncodings('gzip')) {
+    res.set('Content-Encoding','gzip');
+    return res.sendFile(file,{maxAge:'1d'});
+  }
+  require('node:fs').readFile(file,(error,bytes) => {
+    if (error) return next(error);
+    require('node:zlib').gunzip(bytes,(err,json) => {
+      if (err) return next(err);
+      res.set('Cache-Control','public, max-age=86400').send(json);
+    });
+  });
+});
 app.use(express.static(publicDir, { extensions: ['html'], maxAge: staticMaxAge, etag: true }));
 app.use('/api/v1', apiRoutes);
 

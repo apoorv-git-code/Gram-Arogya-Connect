@@ -29,6 +29,7 @@ router.get('/auth/me', userAuth.requireAuth, userAuth.me);
 router.post('/auth/logout', userAuth.requireAuth, userAuth.logout);
 router.post('/auth/location', userAuth.requireAuth, userAuth.saveLocation);
 router.get('/facilities/nearby', userAuth.requireAuth, facilityController.nearby);
+router.get('/facilities/suggestions', userAuth.requireAuth, facilityController.suggestions);
 
 const desk = require('../controllers/partnerController');
 router.get('/facilities/partners', userAuth.requireAuth, desk.directory);
