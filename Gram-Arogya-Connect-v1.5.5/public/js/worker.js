@@ -2,6 +2,7 @@
 
 const WorkerRounds = (() => {
   let active;
+  let dashboard;
   const el = id => document.getElementById(id);
   const t = (en, hi, mr) => ({ hi, mr }[active?.language] || en);
   const detail = () => el('asha-patient-record');
@@ -14,6 +15,7 @@ const WorkerRounds = (() => {
 
   function reset() {
     active = null;
+    dashboard?.reset();
     document.body.classList.remove('rounds-open');
     detail().replaceChildren();
     detail().hidden = true;
@@ -40,7 +42,7 @@ const WorkerRounds = (() => {
 
   function status(message = '') {
     const button = el('sync-button');
-    button.disabled = active.busy || !navigator.onLine;
+    button.disabled = active.busy;
     button.textContent = active.busy
       ? t('Syncing…', 'सिंक हो रहा है…', 'सिंक होत आहे…')
       : t('Sync visits', 'मुलाकातें सिंक करें', 'भेटी सिंक करा');
@@ -66,28 +68,39 @@ const WorkerRounds = (() => {
     search().placeholder = label;
     search().setAttribute('aria-label', label);
     const query = search().value.trim().toLowerCase();
+    if (!active.loaded) el('rounds-count').textContent = '';
+    const matches = rows.filter(r => (r.name+' '+r.village).toLowerCase().includes(query))
+      .map(row => ({row, visited: today(row)}))
+      .sort((a,b) => a.visited - b.visited)
+      .map(({row, visited}) => ({
+        id: row.assignmentId, name: row.name, location: row.village || row.patientId,
+        expanded: row === selected,
+        label: visited ? t('Visited', 'मिले', 'भेट झाली') : t('Open →', 'खोलें →', 'उघडा →'),
+        open() {
+          active.selected = row;
+          renderList();
+          renderDetail();
+          detail().focus();
+        }
+      }));
+    const empty = !active.loaded ? '' : rows.length
+      ? t('No matches', 'कोई परिणाम नहीं', 'परिणाम नाहीत')
+      : t('No assigned patients. Contact your coordinator.', 'कोई मरीज नहीं सौंपा गया। समन्वयक से संपर्क करें।', 'रुग्ण नेमलेले नाहीत. समन्वयकाशी संपर्क साधा.');
     const list = el('asha-patient-list');
+    if (dashboard) return dashboard.roster(list, {matches, empty});
     list.replaceChildren();
-    for (const row of rows.filter(r => (r.name+' '+r.village).toLowerCase().includes(query)).sort((a,b) => today(a) - today(b))) {
+    for (const item of matches) {
       const button = node('button', '');
       button.type = 'button';
-      button.setAttribute('aria-expanded', String(row === selected));
+      button.setAttribute('aria-expanded', String(item.expanded));
       button.setAttribute('aria-controls', 'asha-patient-record');
       const name = node('span', '');
-      name.append(node('strong', row.name), node('small', row.village || row.patientId));
-      button.append(name, node('span', today(row) ? t('Visited', 'मिले', 'भेट झाली') : t('Open →', 'खोलें →', 'उघडा →')));
-      button.onclick = () => {
-        active.selected = row;
-        renderList();
-        renderDetail();
-        detail().focus();
-      };
+      name.append(node('strong', item.name), node('small', item.location));
+      button.append(name, node('span', item.label));
+      button.onclick = item.open;
       list.append(button);
     }
-    if (!active.loaded) { el('rounds-count').textContent = ''; return; }
-    if (!list.childElementCount) list.append(node('p', rows.length
-      ? t('No matches', 'कोई परिणाम नहीं', 'परिणाम नाहीत')
-      : t('No assigned patients. Contact your coordinator.', 'कोई मरीज नहीं सौंपा गया। समन्वयक से संपर्क करें।', 'रुग्ण नेमलेले नाहीत. समन्वयकाशी संपर्क साधा.')));
+    if (!matches.length && empty) list.append(node('p', empty));
   }
 
   function renderDetail() {
@@ -95,17 +108,14 @@ const WorkerRounds = (() => {
     const box = detail();
     box.hidden = !row;
     document.body.classList.toggle('rounds-open', !!row);
-    box.replaceChildren();
-    if (!row) return;
-    const back = node('button', t('← All patients', '← सभी मरीज', '← सर्व रुग्ण'));
-    back.className = 'text-btn';
-    back.onclick = () => {
+    if (!row) return dashboard ? dashboard.record(box, null) : box.replaceChildren();
+    const backLabel = t('← All patients', '← सभी मरीज', '← सर्व रुग्ण');
+    const close = () => {
       active.selected = null;
       renderDetail();
       renderList();
       search().focus();
     };
-    const details = node('dl', '');
     const last = visitDate(row);
     const fields = [
       [t('Patient ID', 'मरीज आईडी', 'रुग्ण आयडी'), row.patientId],
@@ -116,17 +126,15 @@ const WorkerRounds = (() => {
       [t('Allergies', 'एलर्जी', 'अ‍ॅलर्जी'), row.allergies],
       ['PHC', row.primaryHealthCenter],
       [t('Last visit', 'पिछली मुलाकात', 'मागील भेट'), last && new Date(last).toLocaleString(active.language + '-IN')]
-    ];
-    for (let [label, value] of fields) {
+    ].map(([label, value]) => {
       if (Array.isArray(value)) value = value.join(', ');
-      details.append(node('dt', label), node('dd', value === '' || value == null ? '—' : value));
-    }
-    const save = node('button', today(row)
+      return [label, value === '' || value == null ? '—' : value];
+    });
+    const visited = today(row);
+    const saveLabel = visited
       ? t('Visited today', 'आज मिले', 'आज भेट झाली')
-      : t('Mark visit complete', 'मुलाकात पूरी दर्ज करें', 'भेट पूर्ण नोंदवा'));
-    save.className = 'btn btn--primary';
-    save.disabled = today(row);
-    save.onclick = () => {
+      : t('Mark visit complete', 'मुलाकात पूरी दर्ज करें', 'भेट पूर्ण नोंदवा');
+    const complete = () => {
       try {
         const record = { assignmentId: row.assignmentId, clientRecordId: crypto.randomUUID(), visitDate: new Date().toISOString() };
         localStorage.setItem(active.prefix + record.clientRecordId, JSON.stringify(record));
@@ -139,13 +147,24 @@ const WorkerRounds = (() => {
         status(t('Visit not saved. Check device storage and HTTPS.', 'मुलाकात सहेजी नहीं गई। स्टोरेज और HTTPS जाँचें।', 'भेट जतन झाली नाही. स्टोरेज आणि HTTPS तपासा.'));
       }
     };
-    box.append(back, node('h2', row.name), details, save);
+    if (dashboard) return dashboard.record(box, {
+      name: row.name, fields, backLabel, close, saveLabel, visited, complete
+    });
+    const back = node('button', backLabel);
+    back.className = 'text-btn';
+    back.onclick = close;
+    const details = node('dl', '');
+    for (const [label, value] of fields) details.append(node('dt', label), node('dd', value));
+    const save = node('button', saveLabel);
+    save.className = 'btn btn--primary';
+    save.disabled = visited;
+    save.onclick = complete;
+    box.replaceChildren(back, node('h2', row.name), details, save);
   }
 
   async function sync() {
     const session = active;
     if (!session?.verified || session.busy) return;
-    if (!navigator.onLine) return offlineStatus();
     if (!session.queue.length) return load(session.user, session.language);
     session.busy = true;
     let message;
@@ -277,7 +296,6 @@ const WorkerRounds = (() => {
     search().oninput = renderList;
     try {
       session.queue = pending();
-      if (!navigator.onLine) return offlineStatus();
       status(t('Refreshing assignments…', 'सूची अपडेट हो रही है…', 'यादी अद्ययावत होत आहे…'));
       const response = await fetch('/api/v1/asha/patients');
       if (session !== active) return;
@@ -301,13 +319,13 @@ const WorkerRounds = (() => {
     }
   }
 
-  function offlineStatus() {
-    if (!active?.verified) return;
-    status(active.loaded
-      ? t('Visits sync on reconnect.', 'इंटरनेट लौटने पर मुलाकातें सिंक होंगी।', 'इंटरनेट परत आल्यावर भेटी सिंक होतील.')
-      : t('Connect to load assignments.', 'सूची के लिए इंटरनेट जोड़ें।', 'यादीसाठी इंटरनेट जोडा.'));
-  }
-  window.addEventListener('offline', offlineStatus);
   window.addEventListener('online', () => { if (active?.verified) load(active.user, active.language); });
-  return { load, reset, sync };
+  function setDashboard(renderer) {
+    dashboard = renderer;
+    if (active?.verified) {
+      renderList();
+      renderDetail();
+    }
+  }
+  return { load, reset, sync, setDashboard };
 })();

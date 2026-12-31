@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "build:ui": "esbuild ui/index.js --bundle --minify --target=es2018 --outfile=public/js/react-ui.js",
     "demo": "node .qa/demo.cjs",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
@@ -30,6 +31,9 @@
     "socket.io": "^4.7.5"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4"
+    "esbuild": "^0.28.2",
+    "nodemon": "^3.1.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   }
 }

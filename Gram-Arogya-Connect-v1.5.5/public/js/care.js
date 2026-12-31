@@ -155,11 +155,19 @@ function switchMember(index) {
   navigate('home');
   fetchQueue();
 }
+// Keep the same localized model for the React dashboard and the offline fallback.
+let renderPatientCare = renderBasicCare;
+function installPatientDashboard(renderer) {
+  renderPatientCare = renderer;
+  renderToday();
+}
+
 function renderToday() {
   const locale = languageConfig[state.language].locale;
   $('#today-date').textContent = new Date().toLocaleDateString(locale,{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
   const visit = nextVisit;
-  const pending = daily().filter(r=>r.taken !== dateKey());
+  const reminders = daily(), today = dateKey();
+  const pending = reminders.filter(r=>r.taken !== today);
   const phc = currentUser?.selectedPhc?.name;
   let title, detail, action, go;
   if (visit) {
@@ -181,6 +189,23 @@ function renderToday() {
     action = phc ? translate('Book a visit') : translate('Find care');
     go = () => phc ? navigate('appointments') : openModal('location');
   }
+  const rows = [];
+  if (visit) rows.push({text: title+' · '+visit.facility, view:'appointments'});
+  for (const r of reminders) {
+    rows.push({text:(r.taken === today ? '✓ ' : '') + r.time+' · '+r.name, view:'medicines'});
+  }
+  if (!rows.length) {
+    rows.push({text:tr('Add a medicine reminder','दवा का रिमाइंडर जोड़ें','औषधाची आठवण जोडा')+' →', view:'medicines'});
+    rows.push({text:translate('Health records')+' →', view:'records'});
+  }
+  renderPatientCare({
+    next: {title, detail, action, go}, rows, onNavigate: navigate,
+    doses: {total: reminders.length, taken: reminders.length - pending.length,
+      label: tr('Doses taken today', 'आज ली गई खुराकें', 'आज घेतलेले डोस')}
+  });
+}
+
+function renderBasicCare({next: {title, detail, action, go}, rows, onNavigate}) {
   const card = $('#next-care');
   card.innerHTML = '<h2></h2><p></p><button class="btn btn--primary"></button>';
   $('h2',card).textContent = title;
@@ -189,18 +214,12 @@ function renderToday() {
   $('button',card).onclick = go;
   const timeline = $('#care-timeline');
   timeline.replaceChildren();
-  function row(text,view) {
+  for (const {text,view} of rows) {
     const b = document.createElement('button');
     b.className='care-row';
     b.textContent = text;
-    b.onclick=()=>navigate(view);
+    b.onclick=()=>onNavigate(view);
     timeline.append(b);
-  }
-  if (visit) row(visitDate(visit.date)+' · '+visit.slot+' · '+visit.facility,'appointments');
-  daily().forEach(r=>row((r.taken === dateKey() ? '✓ ' : '') + r.time+' · '+r.name,'medicines'));
-  if (!timeline.childElementCount) {
-    row(tr('Add a medicine reminder','दवा का रिमाइंडर जोड़ें','औषधाची आठवण जोडा')+' →','medicines');
-    row(translate('Health records')+' →','records');
   }
 }
 function renderMedicines() {
