@@ -57,6 +57,9 @@ async function main() {
     const timeout=setTimeout(()=>browser.close(),50000);timeout.unref();
     await page.goto(url,{waitUntil:'domcontentloaded'});
     await page.locator('#auth-screen').waitFor();
+    assert.deepEqual(await page.evaluate(() => performance.getEntriesByType('resource')
+      .filter(r => /\/(react-ui|react-runtime|asha-ui|doctor-ui|socket\.io\.min)\.js$/.test(r.name))
+      .map(r => r.name)), []);
     await page.setViewportSize(mobile);
     await page.click('#auth-switch');
     await page.fill('#auth-name','Asha Rao');
@@ -88,6 +91,8 @@ async function main() {
     page.on('requestfailed',r=>console.log('Offline request',new URL(r.url()).pathname));
     await page.context().setOffline(true);
     await page.reload({waitUntil:'domcontentloaded'});
+    // No authenticated session offline. Exercise the cached module graph directly.
+    await page.evaluate(() => import('/js/react-ui.js'));
     await page.waitForSelector('.nav-current-mark',{state:'attached'});
     assert.deepEqual(issues,[]);
     console.log('Offline reload OK');

@@ -472,8 +472,22 @@ function resetVisits() {
   endConsultation();
 }
 
+let socketLoading = false;
 function initRealtimeQueue() {
-  if (typeof window.io !== 'function' || state.socket?.connected) return;
+  if (socketLoading || !currentUser || lowData()) return;
+  if (typeof window.io !== 'function') {
+    socketLoading = true;
+    const script = document.createElement('script');
+    script.src = '/socket.io/socket.io.min.js';
+    script.onload = script.onerror = () => {
+      socketLoading = false;
+      script.remove();
+      if (typeof window.io === 'function') initRealtimeQueue();
+    };
+    document.head.append(script);
+    return;
+  }
+  if (state.socket?.connected) return;
   state.socket = window.io();
   state.socket.on('queue:update',data => { if (data.refresh && currentUser) data.passes ? fetchQueue() : refreshQueue(); });
 }

@@ -86,7 +86,7 @@ test('installation includes all app assets and updates only our caches', async (
   assert.equal(sw.stores.has(old), false);
   assert.ok(sw.stores.has('other-app'));
   const shell = [...sw.stores.values()].find(store => store.has('/index.html'));
-  const expected = new Set(['/manifest.webmanifest', '/socket.io/socket.io.js']);
+  const expected = new Set(['/manifest.webmanifest', '/socket.io/socket.io.min.js']);
   for (const html of ['index.html', 'doctor.html']) {
     for (const [, src] of read(html).matchAll(/(?:href|src)="(\/[^"]+)"/g)) {
       if (src !== '/desk.html' && src !== '/facilities-extra.json') expected.add(new URL(src, origin).pathname);
@@ -98,7 +98,7 @@ test('installation includes all app assets and updates only our caches', async (
   for (const icon of JSON.parse(read('manifest.webmanifest')).icons) expected.add(icon.src);
   for (const asset of expected) assert.ok(shell.has(asset), 'Missing offline asset ' + asset);
   for (const asset of shell.keys()) {
-    if (asset !== '/socket.io/socket.io.js') assert.ok(fs.existsSync(path.join(root, asset)), asset);
+    if (asset !== '/socket.io/socket.io.min.js') assert.ok(fs.existsSync(path.join(root, asset)), asset);
   }
 });
 
@@ -108,7 +108,8 @@ test('only shell navigation and static assets work from cache, including version
   sw.offline();
   assert.equal(await (await sw.request('/?lang=hi', 'navigate')).text(), '/index.html');
   assert.equal(await (await sw.request('/css/style.css?v=1.5.6')).text(), '/css/style.css');
-  assert.equal(await (await sw.request('/socket.io/socket.io.js')).text(), '/socket.io/socket.io.js');
+  assert.equal(await (await sw.request('/js/react-ui.js')).text(), '/js/react-ui.js');
+  assert.equal(await (await sw.request('/socket.io/socket.io.min.js')).text(), '/socket.io/socket.io.min.js');
   for (const route of ['/desk.html', '/doctor.html?t=secret', '/doctor?t=secret', '/api/v1/profile', '/api/v1/shared-record/secret',
     '/socket.io/?transport=polling', '/js/missing.js', '/js/app.js?t=secret', 'https://other.example/css/style.css']) {
     assert.equal(sw.request(route), undefined);

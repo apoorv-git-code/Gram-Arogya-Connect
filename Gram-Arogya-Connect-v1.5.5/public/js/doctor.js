@@ -62,5 +62,12 @@ async function loadSharedRecord() {
   }
 }
 
-const renderRecord = window.renderDoctorDashboard || renderPlainRecord;
-loadSharedRecord().then(summary => renderRecord(document.querySelector('#record'), summary));
+// Never hold the record behind a slow or unavailable UI download.
+const doctorUI = new URLSearchParams(location.search).get('t')
+  ? import('./doctor-ui.js').catch(() => null) : null;
+loadSharedRecord().then(summary => {
+  const host = document.querySelector('#record');
+  if (window.renderDoctorDashboard) return window.renderDoctorDashboard(host, summary);
+  renderPlainRecord(host, summary);
+  doctorUI?.then(() => window.renderDoctorDashboard?.(host, summary));
+});

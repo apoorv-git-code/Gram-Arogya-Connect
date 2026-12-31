@@ -771,6 +771,9 @@ async function enterAccount({data,wrappingKey}, password) {
   applyUserLocation();
   updateProfileUI();
   hideAuth();
+  // Core controls already work. Upgrade only the signed-in user's views.
+  import('./react-ui.js').catch(() => {});
+  if (data.role === 'asha') import('./asha-ui.js').catch(() => {});
   const home = data.role === 'asha' ? 'worker' : 'home';
   navigate(!password && location.hash ? location.hash.slice(1) : home);
   if (!lowData()) initRealtimeQueue();

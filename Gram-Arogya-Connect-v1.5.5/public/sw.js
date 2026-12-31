@@ -3,15 +3,18 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261231-20';
+const CACHE = PREFIX + 'shell-20261231-21';
+// Revision 20 shipped the same recordings. Remove this shortcut when audio changes.
+const AUDIO_SOURCE = PREFIX + 'shell-20261231-20';
 importScripts('/js/phrases.js');
 const CLIPS = new Set(self.SunitaPhrases.urls.filter(path =>
   /^\/audio\/sunita\/(en|hi|mr)\/[a-z0-9_-]+\.(?:mp3|wav)$/i.test(path)));
 const ASSETS = new Set([
-  '/index.html', '/manifest.webmanifest', '/socket.io/socket.io.js',
+  '/index.html', '/manifest.webmanifest', '/socket.io/socket.io.min.js',
   '/css/app-icon.svg', '/css/village.svg', '/css/style.css', '/css/doctor.css', '/css/desk.css', '/js/desk.js',
   '/css/visits.css', '/css/worker.css', '/css/care.css',
   '/js/app.js', '/js/react-ui.js', '/js/doctor.js', '/js/visits.js', '/js/worker.js',
+  '/js/react-runtime.js', '/js/asha-ui.js', '/js/doctor-ui.js',
   '/js/care.js', '/js/sunita.js', '/js/guide.js', '/js/locales.js', '/js/recovery.js',
   '/css/voice.css', '/js/phrases.js', '/js/local-audio.js', '/js/voice.js', '/css/offline.css', '/js/offline.js',
   '/images/sunita-tai.webp', '/images/gram-arogya-connect-logo.png'
@@ -22,28 +25,46 @@ async function installShell() {
   try {
     // Ignore the HTTP cache on an upgrade. Reject an accidental 200 OK SPA
     // fallback for a missing script, image or stylesheet.
-    const entries = await Promise.all([...ASSETS].map(async path => {
+    // Limit simultaneous fetches and stream each body to disk immediately.
+    const paths = ASSETS.values();
+    async function saveAsset(path) {
       const response = await fetch(path, { cache: 'reload', credentials: 'omit', referrer: '' });
       const html = /^text\/html\b/i.test(response.headers.get('content-type') || '');
       if (!response.ok || response.redirected || html !== (path === '/index.html')) {
         throw new Error('Unavailable shell asset ' + path);
       }
-      return [path, response];
+      await cache.put(path, response);
+    }
+    let failure;
+    await Promise.all(Array.from({length: 5}, async () => {
+      for (const path of paths) {
+        if (failure) break;
+        try { await saveAsset(path); }
+        catch (error) { failure = error; break; }
+      }
     }));
-    await Promise.all(entries.map(([path, response]) => cache.put(path, response)));
+    if (failure) throw failure;
   } catch (error) {
     await caches.delete(CACHE);
     throw error;
   }
   // Only public, fixed phrases are eligible. Keep the shell usable if a clip
   // is unavailable, the connection is slow or the device runs out of space.
-  await Promise.allSettled([...CLIPS].map(async path => {
-    const response = await fetch(path, {
-      cache:'reload', credentials:'omit', referrer:'', signal:AbortSignal.timeout(12000)
-    });
-    if (response.status === 200 && !response.redirected &&
-        /^audio\/(?:mpeg|wav|wave|x-wav)\b/i.test(response.headers.get('content-type') || '')) {
-      await cache.put(path, response);
+  const previous = await caches.keys().then(keys =>
+    keys.includes(AUDIO_SOURCE) ? caches.open(AUDIO_SOURCE) : null).catch(() => null);
+  const clips = CLIPS.values();
+  await Promise.allSettled(Array.from({length: 3}, async () => {
+    for (const path of clips) {
+      try {
+        const cached = await previous?.match(path);
+        const response = cached || await fetch(path, {
+          cache:'reload', credentials:'omit', referrer:'', signal:self.AbortSignal?.timeout?.(12000)
+        });
+        if (response.status === 200 && !response.redirected &&
+            /^audio\/(?:mpeg|wav|wave|x-wav)\b/i.test(response.headers.get('content-type') || '')) {
+          await cache.put(path, response);
+        }
+      } catch { /* A missing recording must not block other phrases. */ }
     }
   }));
 }

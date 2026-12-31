@@ -439,6 +439,26 @@ button.is-selected { border-color: var(--green); }
   .topbar__actions { width: 100%; justify-content: space-between; }
   .mobile-nav small { font-size: .75rem; }
 }
-@media (prefers-reduced-motion: reduce) {
+/* Keep large rosters searchable and keyboard accessible while skipping
+   layout and paint for offscreen rows. Remember measured heights on scroll. */
+@media screen {
+  #asha-patient-list > button:nth-child(n+16) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 3rem;
+  }
+}
+
+/* Avoid compositing an entire scrolling page and live blur on touch screens. */
+@media (pointer: coarse), (update: slow) {
+  :root { --shadow-lg: 0 5px 12px #102f2926; }
+  .page.is-active { animation: none; }
+  .health-card footer { backdrop-filter: none; background: #033d37; }
+  #theme-hint span::before, #theme-hint svg { filter: none; }
+}
+.low-data { --shadow-lg: none; }
+.low-data .health-card footer { backdrop-filter: none; background: #033d37; }
+.low-data #theme-hint span::before, .low-data #theme-hint svg { filter: none; }
+
+@media (prefers-reduced-motion: reduce), (update: slow) {
   *,*::before,*::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; translate: none !important; }
 }

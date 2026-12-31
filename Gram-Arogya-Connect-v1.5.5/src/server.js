@@ -69,6 +69,9 @@ app.get(['/facilities-india.json','/facilities-extra.json'], (req,res,next) => {
     });
   });
 });
+if (process.env.NODE_ENV === 'production') {
+  app.use(require('./middleware/compressedAssets')(publicDir));
+}
 app.use(express.static(publicDir, { extensions: ['html'], maxAge: staticMaxAge, etag: true }));
 app.use('/api/v1', apiRoutes);
 

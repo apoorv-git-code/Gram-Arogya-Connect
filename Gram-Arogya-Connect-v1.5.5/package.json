@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build:ui": "esbuild ui/index.js --bundle --minify --target=es2018 --outfile=public/js/react-ui.js",
+    "build:ui": "esbuild react-ui=ui/index.js asha-ui=ui/asha.jsx doctor-ui=ui/doctor.jsx --bundle --splitting --format=esm --chunk-names=react-runtime --minify --target=es2018 --outdir=public/js",
     "demo": "node .qa/demo.cjs",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
