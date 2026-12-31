@@ -89,7 +89,7 @@ test('installation includes all app assets and updates only our caches', async (
   const expected = new Set(['/manifest.webmanifest', '/socket.io/socket.io.js']);
   for (const html of ['index.html', 'doctor.html']) {
     for (const [, src] of read(html).matchAll(/(?:href|src)="(\/[^"]+)"/g)) {
-      if (src !== '/desk.html') expected.add(new URL(src, origin).pathname);
+      if (src !== '/desk.html' && src !== '/facilities-extra.json') expected.add(new URL(src, origin).pathname);
     }
   }
   for (const dir of ['js', 'css', 'images']) {

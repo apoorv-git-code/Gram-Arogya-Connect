@@ -55,3 +55,33 @@ test('bundled index contains distinct, selectable labels only', () => {
   assert.equal(new Set(labels).size,labels.length);
   assert.ok(labels.every(name => typeof name === 'string' && name.trim() && name.length <= 200));
 });
+
+test('OSM builder only labels explicit operators and excludes unrelated or unlocated entries', () => {
+  const {buildRows} = require('../scripts/build-osm-facilities');
+  const feature = overrides => ({properties:{adm0_pcode:'IND',name:'Sample',adm1_name:'Karnātaka',
+    adm2_name:'Bangalore',amenity:'clinic',...overrides}});
+  const rows = buildRows([feature({}),feature({operator_type:'private'}),
+    feature({name:'General',healthcare:'hospital',operator_type:'government'}),
+    feature({name:'Private Road'}),feature({amenity:'pharmacy',name:'Chemist'}),
+    feature({adm1_name:null,adm2_name:null,name:'Unknown area'})]);
+  assert.deepEqual(rows,[
+    {name:'General, Bangalore, Karnataka',type:'Hospital',ownership:'Public'},
+    {name:'Private Road, Bangalore, Karnataka',type:'Clinic'},
+    {name:'Sample, Bangalore, Karnataka',type:'Clinic',ownership:'Private'}
+  ]);
+  const conflict = buildRows(['private','government','private'].map(operator_type => feature({operator_type})));
+  assert.equal(conflict[0].ownership,undefined);
+});
+
+test('downloadable OSM index has unique selectable names and private hospitals and clinics', () => {
+  const file = require('node:path').join(__dirname,'../src/data/facilities-extra.json.gz');
+  const {source,year,rows} = JSON.parse(require('node:zlib').gunzipSync(require('node:fs').readFileSync(file)));
+  assert.equal(source,'OpenStreetMap');
+  assert.ok(year >= 2026 && rows.length > 60000);
+  assert.equal(new Set(rows.map(row => row.name.toLowerCase())).size,rows.length);
+  assert.ok(rows.every(row => row.name.trim() && row.name.length <= 200 &&
+    Object.keys(row).every(key => ['name','type','ownership'].includes(key))));
+  for (const type of ['Clinic','Hospital']) {
+    assert.ok(rows.some(row => row.ownership === 'Private' && row.type === type));
+  }
+});

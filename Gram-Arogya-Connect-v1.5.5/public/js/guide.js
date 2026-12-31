@@ -7,7 +7,7 @@ const guideLabels = {
   book: ['Book a visit','PHC अपॉइंटमेंट लें','भेट बुक करा'],
   pass: ['Visit QR','टोकन QR','भेटीचा QR'],
   cancel: ['Cancel visit','मुलाकात रद्द करें','भेट रद्द करा'],
-  phc: ['Find PHC','केंद्र खोजें','केंद्र शोधा'],
+  phc: ['Find care','केंद्र खोजें','केंद्र शोधा'],
   records: ['Health records','स्वास्थ्य रिकॉर्ड','आरोग्य नोंदी'],
   share: ['Doctor QR','डॉक्टर का QR','डॉक्टरांसाठी QR'],
   revoke: ['Revoke links','लिंक रद्द करें','लिंक रद्द करा'],

@@ -22,9 +22,9 @@ function updateVisitFacility(phc) {
   const name = phc?.name || '';
   $('#facility-select').replaceChildren(new Option(name,name));
   $('#facility-name').textContent = name || translate('Choose a facility');
-  $('#location-label').textContent = name.slice(0,22) || translate('Find PHC');
-  $('#location-button').title = name || translate('Find PHC');
-  $('#queue-facility').textContent = name || translate('No PHC selected');
+  $('#location-label').textContent = name.slice(0,22) || translate('Find care');
+  $('#location-button').title = name || translate('Find care');
+  $('#queue-facility').textContent = name || translate('No facility selected');
   renderSlots();
 }
 
@@ -35,22 +35,35 @@ function bindFacilitySuggestions() {
   const list = $('#facility-suggestions');
   const hint = $('#facility-hint');
   let catalog, selected, matches = [], active = -1, visible = false;
-  let national, loadingNational = false;
+  const directories = [
+    {path:'/facilities-extra.json',osm:true},
+    {path:'/facilities-india.json',source:'NIC',year:2023}
+  ];
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
 
-  // The static snapshot is fetched once, without a search term or account identifiers.
-  async function loadNational() {
-    loadingNational = true;
+  // Independent snapshots keep a failed download from hiding other results.
+  async function loadDirectory(directory) {
+    directory.loading = true;
     try {
-      const response = await fetch('/facilities-india.json',{credentials:'omit'});
+      const response = await fetch(directory.path,{credentials:'omit'});
       if (!response.ok) throw Error();
-      const names = await response.json();
-      national = names.filter(name => typeof name === 'string' && name.trim() && name.length <= 200)
-        .map(name => ({name,search:normalize(name)}));
+      const snapshot = await response.json();
+      const entries = Array.isArray(snapshot) ? snapshot : snapshot.rows;
+      if (!Array.isArray(entries)) throw Error();
+      directory.label = [snapshot.source || directory.source,snapshot.year || directory.year].join(' · ');
+      const rows = [];
+      for (const entry of entries) {
+        const name = typeof entry === 'string' ? entry : entry?.name;
+        if (typeof name !== 'string' || !name.trim() || name.length > 200) continue;
+        const key = normalize(name);
+        const {ownership,type} = entry;
+        rows.push({name,key,ownership,type});
+      }
+      directory.rows = rows;
     } catch {
-      national = [];
+      directory.failed = true;
     }
-    loadingNational = false;
+    directory.loading = false;
     render();
   }
 
@@ -96,13 +109,34 @@ function bindFacilitySuggestions() {
     for (const phc of catalog.directory || []) add(phc,phc.id.startsWith('partner-') ? partner : 'OpenStreetMap');
     matches = [...rows.values()].slice(0,6);
     if (query.length >= 2 && matches.length < 6) {
-      if (!national && !loadingNational) loadNational();
       const seen = new Set(matches.map(row => normalize(row.name)));
-      for (const row of national || []) {
-        if (seen.has(row.search) || !filter(row.search)) continue;
-        matches.push({name:row.name,source:'NIC · 2023',national:true});
-        seen.add(row.search);
-        if (matches.length === 6) break;
+      // Only explicit ownership tags can identify a public or private facility.
+      const requested = word => terms.includes(word.toLowerCase()) || terms.includes(translate(word));
+      const ownership = ['Private','Public'].find(requested);
+      const type = ['Hospital','Clinic'].find(requested);
+      const typeTerms = type ? [type.toLowerCase(),translate(type)] : [];
+      const categoryTerms = ownership ? [...typeTerms,ownership.toLowerCase(),translate(ownership)] : typeTerms;
+      const nameTerms = terms.filter(term => !categoryTerms.includes(term));
+      const candidates = directories.map(directory => {
+        if (!directory.rows && !directory.loading && !directory.failed) loadDirectory(directory);
+        const results = [];
+        for (const row of directory.rows || []) {
+          if (ownership && row.ownership !== ownership) continue;
+          if (type && row.type !== type && (ownership || !typeTerms.some(term => row.key.includes(term)))) continue;
+          if (!nameTerms.every(term => row.key.includes(term)) || seen.has(row.key)) continue;
+          const category = [row.ownership,row.type].filter(Boolean).map(word => translate(word)).join(' ');
+          const source = [category,directory.label].filter(Boolean).join(' · ');
+          results.push({name:row.name,source,national:true,osm:!!directory.osm});
+          seen.add(row.key);
+          if (results.length === 6) break;
+        }
+        return results;
+      });
+      // Keep both directory sources visible for broad searches.
+      for (let i = 0; i < 6 && matches.length < 6; i++) {
+        for (const results of candidates) {
+          if (results[i] && matches.length < 6) matches.push(results[i]);
+        }
       }
     }
     active = previous ? matches.findIndex(row => row.id === previous.id && row.name === previous.name) : -1;
@@ -121,15 +155,17 @@ function bindFacilitySuggestions() {
     }));
     list.hidden = matches.length === 0;
     input.setAttribute('aria-expanded',String(!list.hidden));
-    if (matches.some(row => row.id?.startsWith('osm-'))) $('.map-attribution').hidden = false;
+    if (matches.some(row => row.osm || row.id?.startsWith('osm-'))) $('.map-attribution').hidden = false;
     if (matches.some(row => row.national)) {
-      hint.textContent = tr('NIC directory · 2023 · Verify before visiting.','NIC निर्देशिका · 2023 · जाने से पहले पुष्टि करें।','NIC निर्देशिका · 2023 · जाण्यापूर्वी खात्री करा.');
+      hint.textContent = tr('Check with the facility before visiting.','जाने से पहले केंद्र से पुष्टि करें।','जाण्यापूर्वी केंद्राशी संपर्क साधून खात्री करा.');
     } else if (matches.length) {
       hint.textContent = tr('Choose a suggestion or enter your own facility.','सुझाव चुनें या अपने केंद्र का नाम लिखें।','सूचना निवडा किंवा तुमच्या केंद्राचे नाव लिहा.');
     } else if (query.length < 2) {
       hint.textContent = tr('Type at least two letters to search.','खोजने के लिए कम से कम दो अक्षर लिखें।','शोधण्यासाठी किमान दोन अक्षरे लिहा.');
-    } else if (!catalog.directory || loadingNational) {
+    } else if (!catalog.directory || directories.some(directory => directory.loading)) {
       hint.textContent = tr('Looking for suggestions…','सुझाव खोज रहे हैं…','सूचना शोधत आहोत…');
+    } else if (directories.some(directory => directory.failed)) {
+      hint.textContent = tr('Some listings are unavailable. You can enter a name manually.','कुछ केंद्र उपलब्ध नहीं हैं। आप खुद नाम लिख सकते हैं।','काही केंद्रे उपलब्ध नाहीत. तुम्ही स्वतः नाव लिहू शकता.');
     } else {
       hint.textContent = tr('No matches. You can still enter a name and village.','कोई मिलान नहीं मिला। आप नाम और गाँव लिख सकते हैं।','जुळणारे केंद्र सापडले नाही. नाव आणि गाव लिहू शकता.');
     }
@@ -189,7 +225,10 @@ function bindFacilitySuggestions() {
       hide();
       matches = [];
       form.reset();
-      input.placeholder = translate('Facility name and village');
+      input.placeholder = translate('Name, city or village');
+      input.setAttribute('aria-label',input.placeholder);
+      list.setAttribute('aria-label',input.placeholder);
+      for (const directory of directories) directory.failed = false;
       selected = null;
       catalog = {partners:[],nearby:[]};
     },
@@ -238,7 +277,7 @@ async function searchFacilities() {
     if (currentUser?.patientId !== userId) return;
     facilitySuggestions.update('nearby',data);
     if (!data.length) {
-      status.textContent = tr('No results. Enter a facility manually.','कोई परिणाम नहीं मिला। केंद्र का नाम खुद भरें।','निकाल मिळाले नाहीत. केंद्राचे नाव स्वतः भरा.');
+      status.textContent = tr('No results. Search public and private hospitals and clinics.','कोई परिणाम नहीं मिला। केंद्र का नाम खुद भरें।','निकाल मिळाले नाहीत. केंद्राचे नाव स्वतः भरा.');
       $('#location-modal details').open = true;
       return;
     }
@@ -256,8 +295,8 @@ async function searchFacilities() {
   } catch (error) {
     if (currentUser?.patientId !== userId) return;
     status.textContent = error.code || !navigator.geolocation
-      ? tr('Location unavailable. Enter a facility manually.','स्थान नहीं मिला। केंद्र का नाम खुद भरें।','स्थान मिळाले नाही. केंद्राचे नाव स्वतः भरा.')
-      : tr('Search unavailable. Enter a facility manually.','खोज उपलब्ध नहीं है। केंद्र का नाम खुद भरें।','शोध उपलब्ध नाही. केंद्राचे नाव स्वतः भरा.');
+      ? tr('Location unavailable. Search public and private hospitals and clinics.','स्थान नहीं मिला। केंद्र का नाम खुद भरें।','स्थान मिळाले नाही. केंद्राचे नाव स्वतः भरा.')
+      : tr('Search unavailable. Search public and private hospitals and clinics.','खोज उपलब्ध नहीं है। केंद्र का नाम खुद भरें।','शोध उपलब्ध नाही. केंद्राचे नाव स्वतः भरा.');
     $('#location-modal details').open = true;
   } finally {
     button.disabled = false;

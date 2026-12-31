@@ -12,6 +12,8 @@ const clinic = {id:'osm-node-123',name:'Sundar Clinic'};
 const secondary = {id:'osm-way-314',name:'Sundar Hospital'};
 const local = {id:'osm-node-321',name:'आरोग्य केंद्र'};
 const national = 'CHC Doiwala, Dehradun, Uttarakhand';
+const privateClinic = 'Willow Care, Pune';
+const privateHospital = 'Green Valley, Nagpur';
 
 async function check(browser,lang,mode='directory') {
   const unavailable = mode === 'unavailable';
@@ -20,7 +22,7 @@ async function check(browser,lang,mode='directory') {
     viewport:{width:360,height:740},reducedMotion:'reduce'});
   page.setDefaultTimeout(5000);
   const errors = [], saves = [];
-  let requests = 0, nationalRequests = 0;
+  let requests = 0, nationalRequests = 0, extraRequests = 0;
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route => {
     const req = route.request(), url = new URL(req.url());
@@ -30,6 +32,18 @@ async function check(browser,lang,mode='directory') {
     }
     if (url.pathname.startsWith('/socket.io/')) return route.fulfill({body:'',contentType:'text/javascript'});
     if (url.pathname === '/') return route.fulfill({path:resolve(root,'index.html')});
+    if (url.pathname === '/facilities-extra.json') {
+      extraRequests++;
+      if (req.method() !== 'GET' || url.search || req.postData()) errors.push('Unexpected directory query '+req.url());
+      if (unavailable || cold) return route.abort();
+      return route.fulfill({json:{source:'OpenStreetMap',year:2026,rows:[
+        {name:privateClinic,type:'Clinic',ownership:'Private'},
+        {name:privateHospital,type:'Hospital',ownership:'Private'},
+        {name:'Archit Clinic, Pune',type:'Hospital',ownership:'Private'},
+        {name:'Private Clinic, Pune',type:'Clinic',ownership:''},
+        {name:national,type:'Hospital',ownership:''}
+      ]}});
+    }
     if (url.pathname === '/facilities-india.json') {
       nationalRequests++;
       if (req.method() !== 'GET' || url.search || req.postData()) errors.push('Unexpected directory query '+req.url());
@@ -123,7 +137,7 @@ async function check(browser,lang,mode='directory') {
       assert.ok(await modal.isVisible());
       assert.equal(await input.getAttribute('aria-expanded'),'false');
       assert.equal(await input.inputValue(),'sUnD');
-      await input.fill('willow');
+      await input.fill('willow PHC');
       await options.first().waitFor();
       assert.equal(await options.count(),1,'duplicate partner result');
       await input.press('ArrowDown');
@@ -155,6 +169,27 @@ async function check(browser,lang,mode='directory') {
       await input.fill(partner.name);
       await options.first().waitFor();
       await save({name:partner.name});
+
+      await open();
+      await input.fill('private hospital nagpur');
+      const hospital = options.filter({hasText:privateHospital});
+      await hospital.waitFor();
+      assert.match(await hospital.innerText(),/OpenStreetMap · 2026/);
+      if (lang === 'en') assert.match(await hospital.innerText(),/Private Hospital/);
+      assert.ok(await modal.locator('.map-attribution a[download]').isVisible());
+      await hospital.tap();
+      await save({name:privateHospital});
+
+      await open();
+      await input.fill('doiwala');
+      await options.first().waitFor();
+      assert.equal(await options.count(),1,'duplicate from both directories');
+      assert.match(await options.first().innerText(),/OpenStreetMap/);
+      await input.fill({en:'private clinic',hi:'निजी क्लिनिक',mr:'खाजगी दवाखाना'}[lang]+' pune');
+      assert.equal(await options.count(),1,'category and ownership use explicit tags');
+      await options.filter({hasText:privateClinic}).tap();
+      await save({name:privateClinic});
+      assert.equal(extraRequests,1);
       assert.equal(nationalRequests,1,'reuse the static directory across picker openings');
     }
     assert.deepEqual(errors,[]);

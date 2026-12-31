@@ -61,7 +61,7 @@
         <div class="topbar__mobile-brand"><img class="brand-logo brand-logo--small" src="/images/gram-arogya-connect-logo.png" alt="" aria-hidden="true"><strong>Gram Arogya</strong></div>
         <div class="view-heading"><p id="view-eyebrow">GRAM AROGYA CONNECT</p><h2 id="view-title">Welcome</h2></div>
         <div class="topbar__actions">
-          <div class="status-stack"><button id="location-button" class="location-button" type="button" aria-label="Choose nearby PHC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span id="location-label">Find PHC</span></button><span id="connection-pill" class="connection-pill"><i></i><span>Connected</span></span></div>
+          <div class="status-stack"><button id="location-button" class="location-button" type="button" aria-label="Choose a facility"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span id="location-label">Find care</span></button><span id="connection-pill" class="connection-pill"><i></i><span>Connected</span></span></div>
           <label class="language-picker"><span class="sr-only">Language</span><select id="language-select" aria-label="Choose language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
           <button class="avatar-button" data-action="profile" aria-label="Open profile"><span class="avatar avatar--small">SM</span></button>
         </div>
@@ -156,14 +156,14 @@
         </section>
 
         <section class="page" data-view="appointments" aria-labelledby="appointments-title">
-          <div class="page-intro"><div><span class="eyebrow-chip">PHC VISITS</span><h1 id="appointments-title">Plan your visit</h1><p>Reserve a time in the app. Check with the facility before travelling. Clinics manage their own schedules.</p></div></div>
+          <div class="page-intro"><div><span class="eyebrow-chip">FACILITY VISITS</span><h1 id="appointments-title">Plan your visit</h1><p>Reserve a time in the app. Check with the facility before travelling. Clinics manage their own schedules.</p></div></div>
           <div id="booking-confirmation" aria-live="polite"></div>
           <div class="appointments-layout">
             <article class="panel booking-panel">
               <div class="field">
                 <span>Healthcare facility</span>
                 <select hidden id="facility-select" aria-label="Healthcare facility"><option value="">Choose a facility</option></select>
-                <button class="visit-picker" id="choose-facility"><strong id="facility-name">Choose a facility</strong><span>Find PHC ↗</span></button>
+                <button class="visit-picker" id="choose-facility"><strong id="facility-name">Choose a facility</strong><span>Find care ↗</span></button>
               </div>
               <div class="field"><span>Choose a date</span><div id="date-options" class="date-options"></div></div>
               <div class="field"><span>Available time</span> <small>IST</small><div id="slot-options" class="slot-options"></div></div>
@@ -172,7 +172,7 @@
               <p id="visit-status" role="status"></p>
             </article>
             <aside class="queue-card">
-              <div class="queue-card__head"><div><p>APP QUEUE</p><h3 id="queue-facility">No PHC selected</h3></div><button id="queue-refresh" class="btn btn--quiet">Refresh</button></div>
+              <div class="queue-card__head"><div><p>APP QUEUE</p><h3 id="queue-facility">No facility selected</h3></div><button id="queue-refresh" class="btn btn--quiet">Refresh</button></div>
               <div class="now-serving"><span>Your position</span><strong id="now-serving">—</strong></div>
               <div class="queue-stats"><div><span>Upcoming visits</span><strong id="queue-count">—</strong></div><div><span>Visit date</span><strong id="queue-wait">—</strong></div></div>
               <small id="queue-note" role="status">This queue includes only visits saved here.</small>
@@ -306,18 +306,21 @@
     <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="location-title">
       <div class="modal__header"><div><p>FIND CARE</p><h2 id="location-title">Choose a facility</h2></div><button type="button" class="close-button" aria-label="Close" data-close="location">×</button></div>
       <section id="partner-list" hidden><strong>Participating facilities</strong><div class="phc-options"></div></section>
-      <p class="location-copy" id="map-notice"></p>
-      <button id="detect-location" class="btn btn--quiet btn--wide" type="button">Use my location</button>
-      <details><summary>Enter a facility manually</summary>
+      <details><summary>Search public and private hospitals and clinics</summary>
         <form id="manual-facility" class="visit-search">
-          <input role="combobox" aria-label="Facility name and village" placeholder="Facility name and village" aria-controls="facility-suggestions" aria-describedby="facility-hint" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="200" required>
+          <input role="combobox" aria-label="Name, city or village" placeholder="Name, city or village" aria-controls="facility-suggestions" aria-describedby="facility-hint" aria-expanded="false" aria-autocomplete="list" autocomplete="off" maxlength="200" required>
           <button class="btn btn--primary">Select</button>
         </form>
-        <div id="facility-suggestions" role="listbox" aria-label="Facility name and village" hidden></div>
+        <div id="facility-suggestions" role="listbox" aria-label="Name, city or village" hidden></div>
         <small id="facility-hint" role="status"></small>
       </details>
+      <div class="map-attribution" hidden>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+        · <a href="/facilities-extra.json" download>ODbL data</a>
+      </div>
+      <p class="location-copy" id="map-notice"></p>
+      <button id="detect-location" class="btn btn--quiet btn--wide" type="button">Use my location</button>
       <div id="location-status" class="location-status" role="status"></div>
-      <a class="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap contributors</a>
       <div id="phc-options" class="phc-options"></div>
     </div>
   </div>

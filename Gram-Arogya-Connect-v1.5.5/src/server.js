@@ -54,8 +54,8 @@ if (process.env.GAC_LOCAL_DEMO === '1') {
   app.use('/voice-preview', express.static(path.join(__dirname, '../.qa/voice-preview')));
 }
 // Optional public name index. No location, session or typed query is needed.
-app.get('/facilities-india.json', (req,res,next) => {
-  const file = path.join(__dirname,'data/facilities-india.json.gz');
+app.get(['/facilities-india.json','/facilities-extra.json'], (req,res,next) => {
+  const file = path.join(__dirname,'data',req.path.toLowerCase().startsWith('/facilities-extra.') ? 'facilities-extra.json.gz' : 'facilities-india.json.gz');
   res.vary('Accept-Encoding').type('application/json');
   if (req.acceptsEncodings('gzip')) {
     res.set('Content-Encoding','gzip');

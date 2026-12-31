@@ -178,7 +178,7 @@ function renderToday() {
     title = phc || tr('Choose your health centre','अपना स्वास्थ्य केंद्र चुनें','तुमचे आरोग्य केंद्र निवडा');
     detail = phc ? tr('Plan your next visit.','अपनी अगली मुलाकात तय करें।','पुढील भेट ठरवा.') :
       tr('Search by village or use your location.','गाँव खोजें या अपने स्थान का उपयोग करें।','गाव शोधा किंवा तुमचे स्थान वापरा.');
-    action = phc ? translate('Book a visit') : translate('Find PHC');
+    action = phc ? translate('Book a visit') : translate('Find care');
     go = () => phc ? navigate('appointments') : openModal('location');
   }
   const card = $('#next-care');
