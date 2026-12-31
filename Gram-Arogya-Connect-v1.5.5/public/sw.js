@@ -3,7 +3,7 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261231-21';
+const CACHE = PREFIX + 'shell-20261231-22';
 // Revision 20 shipped the same recordings. Remove this shortcut when audio changes.
 const AUDIO_SOURCE = PREFIX + 'shell-20261231-20';
 importScripts('/js/phrases.js');
@@ -11,7 +11,7 @@ const CLIPS = new Set(self.SunitaPhrases.urls.filter(path =>
   /^\/audio\/sunita\/(en|hi|mr)\/[a-z0-9_-]+\.(?:mp3|wav)$/i.test(path)));
 const ASSETS = new Set([
   '/index.html', '/manifest.webmanifest', '/socket.io/socket.io.min.js',
-  '/css/app-icon.svg', '/css/village.svg', '/css/style.css', '/css/doctor.css', '/css/desk.css', '/js/desk.js',
+  '/css/app-icon.svg', '/css/village.svg', '/css/village-land.svg', '/css/style.css', '/css/doctor.css', '/css/desk.css', '/js/desk.js',
   '/css/visits.css', '/css/worker.css', '/css/care.css',
   '/js/app.js', '/js/react-ui.js', '/js/doctor.js', '/js/visits.js', '/js/worker.js',
   '/js/react-runtime.js', '/js/asha-ui.js', '/js/doctor-ui.js',

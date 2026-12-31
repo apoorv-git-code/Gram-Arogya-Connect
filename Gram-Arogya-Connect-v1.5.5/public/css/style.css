@@ -190,7 +190,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green-dark
   box-shadow: 0 0 0 3px #ffe7a688, 0 0 24px 6px #ffda854d;
 }
 .theme-sun:focus-visible { outline: 3px solid white; }
-:root:not(.low-data) .care-landscape:has(#theme-hint:not([hidden])) { background-image: url(village.svg#hint); }
+:root:not(.low-data) .has-sky:has(#theme-hint:not([hidden])) .theme-land { background-image: url(village-land.svg#hint); }
 #theme-hint {
   position: absolute; right: 55%; top: 26%; transform: translateY(-50%);
   display: flex; align-items: center; justify-content: flex-end; width: min(230px, 51%);
@@ -462,3 +462,26 @@ button.is-selected { border-color: var(--green); }
 @media (prefers-reduced-motion: reduce), (update: slow) {
   *,*::before,*::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; translate: none !important; }
 }
+
+/* Sun and moon: the sky bodies sit behind a separate copy of the landscape. */
+.has-sky.has-sky { background-image: none; }
+.theme-scene { clip-path: inset(-100% -20% 0 -20%); }
+.theme-sun { overflow: visible; background: none; }
+.theme-sun::before, .theme-sun::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.theme-sun::before { background: #ffda85; box-shadow: 0 0 0 18px #ffde8d17; }
+/* A crescent drawn with one inset shadow, so no mask support is needed. */
+.theme-sun::after { inset: 12%; box-shadow: inset -18px 8px 0 0 #eef2ff; transform: translateY(170%); visibility: hidden; }
+:root[data-sky=dark] .theme-sun::before { transform: translateY(150%); visibility: hidden; }
+:root[data-sky=dark] .theme-sun::after { transform: translateY(-30%); visibility: visible; }
+.theme-land { position: absolute; inset: 0; pointer-events: none; background: url(village-land.svg) center / 100% 100% no-repeat; }
+#theme-hint { z-index: 1; }
+.sky-animate .theme-sun::before { transition: transform .55s ease-out .4s, visibility 0s .4s; }
+.sky-animate .theme-sun::after { transition: transform .45s ease-in, visibility 0s .45s; }
+.sky-animate[data-sky=dark] .theme-sun::before { transition: transform .55s ease-in, visibility 0s .55s; }
+.sky-animate[data-sky=dark] .theme-sun::after { transition: transform .7s ease-out .5s, visibility 0s .5s; }
+.sunburst { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
+.low-data .theme-land { display: none; }
+.low-data .theme-sun::before { box-shadow: none; }
+.low-data .theme-sun::after { box-shadow: inset -11px 5px 0 0 #eef2ff; }
+.low-data[data-sky=dark] .theme-sun { background: #0d2f3a; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .theme-sun::before, .theme-sun::after { transition: none !important; } }

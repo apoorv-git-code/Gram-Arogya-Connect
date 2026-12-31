@@ -278,12 +278,14 @@ function family() {
     switchMember(household.people.length-1);
   };
 }
+let pendingTheme = '', themeTimer, sunburst;
 function darkTheme() {
-  const theme = document.documentElement.dataset.theme;
+  const theme = pendingTheme || document.documentElement.dataset.theme;
   return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
 function renderThemeControls() {
+  document.documentElement.dataset.sky = darkTheme() ? 'dark' : 'light';
   const label = darkTheme()
     ? tr('Switch to light mode','लाइट मोड चुनें','लाइट मोड निवडा')
     : tr('Switch to dark mode','डार्क मोड चुनें','डार्क मोड निवडा');
@@ -292,7 +294,7 @@ function renderThemeControls() {
     sun.setAttribute('aria-label', label);
   }
   $('#theme-hint span').textContent = darkTheme()
-    ? tr('Tap the sun for light mode','लाइट मोड के लिए सूरज पर टैप करें','लाइट मोडसाठी सूर्यावर टॅप करा')
+    ? tr('Tap the moon for light mode','लाइट मोड के लिए चाँद पर टैप करें','लाइट मोडसाठी चंद्रावर टॅप करा')
     : tr('Tap the sun for dark mode','डार्क मोड के लिए सूरज पर टैप करें','डार्क मोडसाठी सूर्यावर टॅप करा');
   $('#theme-hint button').setAttribute('aria-label',tr('Dismiss tip','सुझाव बंद करें','सूचना बंद करा'));
 }
@@ -304,10 +306,39 @@ function dismissThemeHint() {
 
 function toggleTheme() {
   const theme = darkTheme() ? 'light' : 'dark';
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  const still = lowData() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  clearTimeout(themeTimer);
+  sunburst?.remove();
   localStorage.setItem('gac-theme', theme);
   if (currentUser && $('[data-view="home"]').classList.contains('is-active')) dismissThemeHint();
+  const apply = () => { root.dataset.theme = theme; pendingTheme = ''; };
+  pendingTheme = theme;
+  root.classList.toggle('sky-animate', !still);
   renderThemeControls();
+  if (still) apply();
+  // Sunset: darken once the sun is down. Sunrise: moon sets, sun rises, then one burst of light.
+  else if (theme === 'dark') themeTimer = setTimeout(apply, 550);
+  else themeTimer = setTimeout(() => sunrise(apply), 850);
+}
+
+function sunrise(apply) {
+  const sun = $$('.theme-sun').find(el => el.getClientRects().length);
+  const box = sun?.getBoundingClientRect();
+  const at = box && box.bottom > 0 && box.top < innerHeight
+    ? `${box.left + box.width / 2}px ${box.top + box.height / 2}px` : '80% 20%';
+  const burst = sunburst = document.createElement('div');
+  burst.className = 'sunburst';
+  burst.setAttribute('aria-hidden', 'true');
+  burst.style.background = `radial-gradient(circle at ${at}, #fffdf2, #ffe9a8 45%, #ffd978)`;
+  document.body.append(burst);
+  if (!burst.animate) { burst.remove(); apply(); return; }
+  burst.animate([{clipPath: `circle(0% at ${at})`}, {clipPath: `circle(150% at ${at})`}],
+    {duration: 500, easing: 'ease-in', fill: 'forwards'}).onfinish = () => {
+    apply();
+    burst.animate([{opacity: 1}, {opacity: 0}], {duration: 600, easing: 'ease-out', fill: 'forwards'})
+      .onfinish = () => burst.remove();
+  };
 }
 
 function more() {
