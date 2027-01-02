@@ -227,8 +227,9 @@ function init() {
   window.addEventListener('offline', updateConnectionState);
   window.addEventListener('hashchange', routeFromHash);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeAllOverlays();
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !document.querySelector('dialog[open]')) closeAllOverlays();
   });
+  window.addEventListener('pagehide', stopPreview);
   routeFromHash();
 }
 
@@ -285,10 +286,12 @@ function updateSidebarTooltips() {
 }
 
 function navigate(view, updateHash = true) {
+  if (updateHash) $('#toast').classList.remove('is-visible');
   if (!Object.hasOwn(viewMeta,view)) view = 'home';
   if (view === 'worker' && currentUser?.role !== 'asha') view = 'home';
   if (view === 'worker') loadAshaPatients();
-  if (view !== 'teleconsult' && state.mediaStream) endConsultation();
+  if (view !== 'teleconsult') stopPreview();
+  else runDeviceCheck();
   if (view === 'home') renderToday();
   if (view === 'records') refreshShareStatus();
   $$('.page').forEach(page => page.classList.toggle('is-active', page.dataset.view === view));
@@ -297,7 +300,7 @@ function navigate(view, updateHash = true) {
   $('#view-eyebrow').textContent = translate(eyebrow);
   $('#view-title').textContent = view === 'home' ? `${greeting()}, ${firstName(state.profile.name)}` : translate(title);
   if (updateHash && location.hash !== `#${view}`) history.pushState(null, '', `#${view}`);
-  window.scrollTo({ top: 0, behavior: updateHash ? 'smooth' : 'auto' });
+  window.scrollTo({ top: 0, behavior: updateHash && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
 }
 
 function routeFromHash() {
@@ -312,6 +315,7 @@ function bindActions() {
   $$('[data-close]').forEach(button => button.addEventListener('click', () => closeOverlay(button.dataset.close)));
   $('#profile-form').addEventListener('submit', saveProfile);
   $('#assess-button').addEventListener('click', assessSymptoms);
+  $('#symptom-details').addEventListener('input', () => $('#triage-result').hidden = true);
   $('#book-button').addEventListener('click', bookAppointment);
   $('#dispatch-sos').addEventListener('click', dispatchSOS);
   $('#sync-button')?.addEventListener('click', syncOfflineRecords);
@@ -331,7 +335,9 @@ function bindActions() {
 
 }
 
+let overlayTrigger;
 function openModal(name) {
+  overlayTrigger = document.activeElement;
   if (name === 'profile') populateProfileForm();
   if (name === 'sos') {
     $('#sos-ready').hidden = false;
@@ -340,6 +346,14 @@ function openModal(name) {
   $(`#${name}-modal`).hidden = false;
   if (name === 'location') window.openPhcMap();
   document.body.style.overflow = 'hidden';
+  $('#app').inert = true;
+  $(`#${name}-modal .close-button`).focus({preventScroll:true});
+}
+
+function restoreOverlayFocus() {
+  $('#app').inert = false;
+  overlayTrigger?.focus({preventScroll:true});
+  overlayTrigger = null;
 }
 
 function closeOverlay(name) {
@@ -348,7 +362,10 @@ function closeOverlay(name) {
     const modal = $(`#${name}-modal`);
     if (modal) modal.hidden = true;
   }
-  if ($$('.modal:not([hidden])').length === 0) document.body.style.overflow = '';
+  if ($$('.modal:not([hidden])').length === 0) {
+    document.body.style.overflow = '';
+    restoreOverlayFocus();
+  }
 }
 
 function closeAllOverlays() {
@@ -356,9 +373,11 @@ function closeAllOverlays() {
   $$('.modal').forEach(modal => modal.hidden = true);
   $('#assistant-drawer').hidden = true;
   document.body.style.overflow = '';
+  restoreOverlayFocus();
 }
 
 function openAssistant() {
+  overlayTrigger = document.activeElement;
   $('#assistant-drawer').hidden = false;
   $('#chat-input').focus({preventScroll:true});
 }
@@ -372,6 +391,7 @@ function renderSymptoms() {
     const id = button.dataset.symptom;
     state.selectedSymptoms.has(id) ? state.selectedSymptoms.delete(id) : state.selectedSymptoms.add(id);
     button.classList.toggle('is-selected');
+    $('#triage-result').hidden = true;
     button.setAttribute('aria-pressed', String(state.selectedSymptoms.has(id)));
   }));
 }
@@ -381,7 +401,10 @@ function assessSymptoms() {
   const summary = symptoms.filter(item => state.selectedSymptoms.has(item.id)).map(item => translate(item.label)).join(', ');
   const notes = [summary, $('#symptom-details').value.trim()].filter(Boolean).join('\n');
   if (!notes) return showToast(translate('Select a symptom'),translate('Choose at least one symptom before continuing.'),'!');
-  result.innerHTML = '<span class="result-icon">2</span><div><h3>My notes</h3><p></p><small>Show these notes to your clinician. Nothing has been sent.</small></div><button class="btn btn--primary">Book a visit</button>';
+  result.innerHTML = '<span class="result-icon">2</span><div><h3></h3><p></p><small></small></div><button class="btn btn--primary"></button>';
+  $('h3', result).textContent = translate('My notes');
+  $('small', result).textContent = translate('Show these notes to your clinician. Nothing has been sent.');
+  $('button', result).textContent = translate('Book a visit');
   $('p', result).textContent = notes;
   $('button', result).onclick = () => navigate('appointments');
   result.hidden = false;
@@ -390,22 +413,36 @@ function assessSymptoms() {
 
 function selectConsultMode(mode) {
   state.consultMode = mode;
-  $$('[data-consult-mode]').forEach(button => button.classList.toggle('is-selected',button.dataset.consultMode === mode));
+  $$('[data-consult-mode]').forEach(button => {
+    const selected = button.dataset.consultMode === mode;
+    button.classList.toggle('is-selected',selected);
+    button.setAttribute('aria-pressed',String(selected));
+  });
 }
 
 function runDeviceCheck() {
-  $('#network-check').textContent = navigator.onLine ? 'Online' : 'Offline';
+  $('#network-check').textContent = translate(navigator.onLine ? 'Online' : 'Offline');
   for (const [type,id] of [['audio','microphone'],['video','camera']]) {
     const track = state.mediaStream?.getTracks().find(t => t.kind===type && t.readyState==='live');
-    $('#' + id + '-check').textContent = track?.enabled ? 'On' : 'Off';
+    $('#' + id + '-check').textContent = translate(track?.enabled ? 'On' : 'Off');
+    const button = $(type === 'audio' ? '#toggle-mic' : '#toggle-camera');
+    button.textContent = translate(type === 'audio' ? (track?.enabled ? 'Mute' : 'Unmute') : (track?.enabled ? 'Hide' : 'Show'));
+    button.classList.toggle('is-off',!track?.enabled);
   }
 }
 
 let previewId = 0;
+function stopPreview() {
+  // Invalidate a pending permission request even before a stream exists.
+  if (state.mediaStream || $('#start-consultation').disabled) endConsultation();
+}
 async function startConsultation() {
   const id = ++previewId;
   const video = state.consultMode === 'video';
   $('#start-consultation').disabled = true;
+  previewStatus('Waiting for device access…');
+  $('#call-controls').hidden = false;
+  $('#toggle-mic').hidden = $('#toggle-camera').hidden = true;
   $$('[data-consult-mode]').forEach(button => button.disabled = true);
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio:true,video});
@@ -416,22 +453,28 @@ async function startConsultation() {
     $('#local-video').hidden = !video;
     $('#doctor-placeholder').hidden = video;
     $('#toggle-camera').hidden = !video;
+    $('#toggle-mic').hidden = false;
     $('#call-controls').hidden = false;
     $('#start-consultation').hidden = true;
-    $('#consult-room-status').textContent = 'Preview only';
+    previewStatus('Preview only');
     runDeviceCheck();
   } catch {
     if (id !== previewId) return;
     endConsultation();
-    $('#consult-room-status').textContent = 'Device unavailable. Check browser permissions.';
+    previewStatus('Device unavailable. Check browser permissions.');
   }
+}
+
+function previewStatus(message) {
+  const status = $('#consult-room-status');
+  status.dataset.message = message;
+  status.textContent = translate(message);
 }
 
 function toggleMicrophone() {
   const track = state.mediaStream?.getAudioTracks()[0];
   if (!track) return;
   track.enabled = !track.enabled;
-  $('#toggle-mic').textContent = track.enabled ? 'Mute' : 'Unmute';
   runDeviceCheck();
 }
 
@@ -439,7 +482,6 @@ function toggleCamera() {
   const track = state.mediaStream?.getVideoTracks()[0];
   if (!track) return;
   track.enabled = !track.enabled;
-  $('#toggle-camera').textContent = track.enabled ? 'Hide' : 'Show';
   runDeviceCheck();
 }
 
@@ -450,9 +492,7 @@ function endConsultation() {
   $('#local-video').srcObject = null;
   $('#local-video').hidden = $('#call-controls').hidden = true;
   $('#doctor-placeholder').hidden = $('#start-consultation').hidden = $('#start-consultation').disabled = false;
-  $('#toggle-camera').textContent = 'Hide';
-  $('#toggle-mic').textContent = 'Mute';
-  $('#consult-room-status').textContent = 'Preview off';
+  previewStatus('Preview off');
   $$('[data-consult-mode]').forEach(button => button.disabled = false);
   runDeviceCheck();
 }
@@ -642,6 +682,9 @@ function applyLanguage(language) {
   $('#symptom-details').placeholder = state.language === 'hi' ? 'उदाहरण: यह दो दिन पहले शुरू हुआ…' : state.language === 'mr' ? 'उदाहरण: हे दोन दिवसांपूर्वी सुरू झाले…' : 'For example: It started two days ago…';
   $('#chat-input').placeholder = state.language === 'hi' ? 'अपना सवाल लिखें…' : state.language === 'mr' ? 'तुमचा प्रश्न लिहा…' : 'Type your question…';
   renderSymptoms();
+  if (!$('#triage-result').hidden) assessSymptoms();
+  selectConsultMode(state.consultMode);
+  previewStatus($('#consult-room-status').dataset.message || 'Preview off');
   renderDates();
   renderMedicines();
   refreshLabels();
@@ -655,6 +698,7 @@ function applyLanguage(language) {
 }
 
 function updateConnectionState() {
+  runDeviceCheck();
   const online = navigator.onLine;
   const pill = $('#connection-pill');
   pill.classList.toggle('is-offline', !online);
@@ -744,7 +788,7 @@ function lockAccount() {
   const dialog = $('#care-dialog');
   if (dialog.open) dialog.close();
   $('#toast').hidden = true;
-  if (state.mediaStream) endConsultation();
+  stopPreview();
   state.socket?.disconnect();
   $('#app').hidden = true;
   $('#auth-screen').hidden = true;
@@ -794,6 +838,7 @@ function bindAccountUI(){
     authMode = authMode === 'login' ? 'register' : 'login';
     $('#auth-error').textContent = '';
     refreshLabels();
+    $('#auth-screen').scrollTop = 0;
   });
   $('#auth-language').addEventListener('change', e => applyLanguage(e.target.value));
   $('#location-button')?.addEventListener('click',()=>openModal('location'));
@@ -805,6 +850,10 @@ async function submitAuth(event){
   event.preventDefault();
   if (!navigator.onLine) return renderOffline();
   const button=$('#auth-submit'); const error=$('#auth-error'); error.textContent=''; button.disabled=true;
+  error.removeAttribute('data-success');
+  $('#auth-switch').disabled=true;
+  button.setAttribute('aria-busy','true');
+  button.textContent=translate(authMode==='register'?'Creating account…':'Logging in…');
   setPasswordVisibility(false);
   const body={loginId:$('#auth-login').value.trim(),password:$('#auth-password').value,remember:$('#auth-remember').checked};
   if(authMode==='register'){ body.name=$('#auth-name').value.trim(); body.role=document.querySelector('input[name="auth-role"]:checked')?.value||'patient'; }
@@ -816,7 +865,10 @@ async function submitAuth(event){
     if(mode==='register'){
       // Registration creates the account, but app access still requires a deliberate login.
       currentUser=null; authMode='login'; refreshLabels(); $('#auth-password').value='';
-      error.textContent=translate('Account saved. Please log in to continue.'); return;
+      error.setAttribute('data-success','');
+      error.textContent=translate('Account saved. Please log in to continue.');
+      $('#auth-password').focus();
+      return;
     }
     localStorage.removeItem('gac-logout-pending');
     sessionStorage.removeItem('gac-logout-pending');
@@ -824,12 +876,50 @@ async function submitAuth(event){
     $('#auth-password').value = '';
     await enterAccount(payload, body.password);
     localStorage.setItem('gac-session-change',String(Date.now()));
-  } catch(e){error.textContent=translate(e.message);} finally{button.disabled=false;}
+  } catch(e){
+    error.textContent=translate(e.message);
+    error.scrollIntoView({block:'nearest'});
+  } finally {
+    button.disabled=$('#auth-switch').disabled=false;
+    button.removeAttribute('aria-busy');
+    button.textContent=translate(authMode==='register'?'Create account':'Log in');
+  }
 }
 async function loadServerProfile(){try{const r=await fetch('/api/v1/profile',{credentials:'same-origin'});if(!r.ok)return;const p=await r.json();if(p.data){state.profile={...state.profile,...p.data,conditions:Array.isArray(p.data.chronicConditions)?p.data.chronicConditions.join(', '):(p.data.conditions||state.profile.conditions),allergies:Array.isArray(p.data.allergies)?p.data.allergies.join(', '):(p.data.allergies||state.profile.allergies)};updateProfileUI();}}catch{}}
 function detectAndSuggestPhc() { return searchFacilities(); }
 function applyUserLocation() { updateVisitFacility(currentUser?.selectedPhc); }
-if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));
+let shellFailed = !('serviceWorker' in navigator);
+function offlineReadiness() {
+  if (navigator.serviceWorker?.controller) {
+    return tr('App ready to reopen offline.','ऐप ऑफ़लाइन फिर से खोलने के लिए तैयार है।','अ‍ॅप पुन्हा ऑफलाइन उघडण्यासाठी तयार आहे.');
+  }
+  return shellFailed
+    ? tr('Reopening offline is unavailable. Reload online to try again.','ऑफ़लाइन दोबारा खोलना उपलब्ध नहीं है। ऑनलाइन पेज फिर लोड करें।','पुन्हा ऑफलाइन उघडता येत नाही. ऑनलाइन पेज पुन्हा लोड करा.')
+    : tr('Preparing the app for offline use. Keep this tab open.','ऐप ऑफ़लाइन उपयोग के लिए तैयार हो रहा है। यह टैब खुला रखें।','ऑफलाइन वापरासाठी अ‍ॅप तयार होत आहे. हा टॅब उघडा ठेवा.');
+}
+function refreshReadiness() {
+  const note = $('#offline-readiness');
+  if (note) note.textContent = offlineReadiness();
+}
+if ('serviceWorker' in navigator) window.addEventListener('load', async () => {
+  const workers = navigator.serviceWorker;
+  workers.addEventListener('controllerchange', refreshReadiness);
+  try {
+    const registration = await workers.register('/sw.js',{updateViaCache:'none'});
+    const installing = registration.installing;
+    if (installing) {
+      installing.addEventListener('statechange', () => {
+        shellFailed = installing.state === 'redundant';
+        refreshReadiness();
+      });
+    } else if (!registration.active && !registration.waiting) {
+      shellFailed = true;
+    }
+  } catch {
+    shellFailed = true;
+  }
+  refreshReadiness();
+});
 
 function setPasswordVisibility(visible) {
   const button = $('#auth-password-toggle');

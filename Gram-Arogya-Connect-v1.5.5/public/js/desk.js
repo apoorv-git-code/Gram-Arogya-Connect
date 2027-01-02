@@ -29,7 +29,8 @@ for (const event of ['pointerdown','keydown','input']) document.addEventListener
 
 function clearVisit() {
   revision++;
-  get('#link button').disabled = false;
+  get('#lookup button').disabled = get('#link button').disabled = false;
+  get('#reference').readOnly = get('[type=checkbox]').disabled = false;
   link.reset();
   get('#visit').hidden = true;
   for (const id of ['#name','#details','#record','#status']) get(id).textContent = '';
@@ -72,7 +73,7 @@ window.addEventListener('offline', () => {
 
 async function request(path,method='GET',body) {
   const response = await fetch('/api/v1/desk/' + path,{
-    method,credentials:'omit',cache:'no-store',
+    method,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000),
     headers:{Authorization:'Bearer ' + key.value.trim(),'Content-Type':'application/json'},
     body:JSON.stringify(body)
   });
@@ -130,6 +131,7 @@ async function refresh(preferred) {
     get('#days').replaceChildren(...data.dates.map((day,index) => {
       const button = element('button',index ? format(day,{weekday:'short'}) : 'Today');
       button.value = day;
+      button.setAttribute('aria-label',format(day,{weekday:'long',day:'numeric',month:'long'}));
       button.append(element('strong',day.slice(-2)));
       button.onclick = () => {date = day;render();};
       return button;
@@ -146,6 +148,7 @@ get('#refresh').onclick = () => refresh();
 
 async function processVisit(event) {
   event.preventDefault();
+  if (get('#lookup button').disabled) return;
   const linking = event.target === link;
   const arriving = event.target === get('#arrive');
   if (!linking && !arriving) clearVisit();
@@ -156,10 +159,11 @@ async function processVisit(event) {
     body.recordId = get('#reference').value.trim();
     body.consent = get('[type=checkbox]').checked;
   }
-  statusLine.textContent = 'Checking…';
+  statusLine.textContent = linking ? 'Linking visit…' : arriving ? 'Checking in…' : 'Checking pass…';
   // A second mutation before the first response could leave the pass out of date.
   const canArrive = !get('#arrive').disabled;
-  get('#link button').disabled = get('#arrive').disabled = true;
+  get('#lookup button').disabled = get('#link button').disabled = get('#arrive').disabled = true;
+  get('#reference').readOnly = get('[type=checkbox]').disabled = true;
   try {
     const data = await request(arriving ? 'check-in' : 'visit',linking || arriving ? 'PUT' : 'POST',body);
     if (version !== revision) return;
@@ -174,7 +178,9 @@ async function processVisit(event) {
       link.hidden = Boolean(data.linkedAt);
       get('#record').textContent = data.linkedAt ? 'Linked to hospital record ' + data.recordId : '';
       if (data.linkedAt) link.reset();
+      get('#name').focus();
     }
+    if (arriving) statusLine.textContent = 'Patient checked in.';
     refresh(data.date);
   } catch (error) {
     if (version !== revision) return;
@@ -182,8 +188,12 @@ async function processVisit(event) {
     if (error.code === 401) lookup.reset();
     if (error.code === 409) clearVisit();
     statusLine.textContent = error.code ? error.message : 'Connection lost. Check the pass again to confirm its status.';
+    statusLine.scrollIntoView({block:'nearest'});
   } finally {
-    if (version === revision) get('#link button').disabled = false;
+    if (version === revision) {
+      get('#lookup button').disabled = get('#link button').disabled = false;
+      get('#reference').readOnly = get('[type=checkbox]').disabled = false;
+    }
   }
 }
 lookup.onsubmit = link.onsubmit = get('#arrive').onclick = processVisit;

@@ -46,7 +46,8 @@ async function main() {
       });
     });
     browser = await chromium.launch({channel:'msedge',headless:true});
-    page = await browser.newPage({viewport:desktop,reducedMotion:'reduce',serviceWorkers:'allow'});
+    const context = await browser.newContext({viewport:desktop,reducedMotion:'reduce',serviceWorkers:'allow'});
+    page = await context.newPage();
     page.setDefaultTimeout(10000);
     page.on('pageerror',e=>{console.error(e);issues.push(e.stack || e.message);});
     page.on('console',m=>{if(m.type()==='error') console.error(m.text());});
@@ -87,10 +88,81 @@ async function main() {
     await nav('home');
     await page.waitForSelector('.dose-progress:has-text("1/1")');
     console.log('Dashboard and navigation OK');
+    await page.click('.sos-button');
+    await page.waitForSelector('#sos-modal .close-button:focus');
+    assert.equal(await page.getAttribute('#dispatch-sos','href'),'tel:112');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.sos-button:focus');
+    await nav('triage');
+    await page.click('.symptom-card');
+    await page.fill('#symptom-details','Example note');
+    await page.click('#assess-button');
+    assert.match(await page.innerText('#triage-result'),/Example note/);
+    await page.fill('#symptom-details','Edited');
+    assert.equal(await page.isVisible('#triage-result'),false);
+    await page.click('#assess-button');
+    await page.selectOption('#language-select','hi');
+    assert.match(await page.innerText('#triage-result'),/मेरे नोट्स/);
+    await page.selectOption('#language-select','en');
+    await nav('teleconsult');
+    // Never request real microphone or camera access.
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getUserMedia = () => new Promise(resolve=>{
+        window.releasePreview=()=>resolve({getTracks:()=>[{stop(){window.stopped=true;}}]});
+      });
+    });
+    await page.click('#start-consultation');
+    await nav('home');
+    await page.evaluate(()=>window.releasePreview());
+    await page.waitForFunction(()=>window.stopped);
+    await nav('teleconsult');
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getUserMedia=async()=>{throw new Error('denied');};
+    });
+    await page.click('#start-consultation');
+    await page.waitForSelector('#consult-room-status:has-text("permissions")');
+    await page.evaluate(()=>{
+      navigator.mediaDevices.getUserMedia=async({video})=>{
+        const stream = new MediaStream();
+        const audio = new AudioContext();
+        stream.addTrack(audio.createMediaStreamDestination().stream.getAudioTracks()[0]);
+        if(video) stream.addTrack(document.createElement('canvas').captureStream().getVideoTracks()[0]);
+        return stream;
+      };
+    });
+    await page.click('#start-consultation');
+    await page.click('#toggle-mic');
+    await page.click('#toggle-camera');
+    assert.equal(await page.innerText('#camera-check'),'Off');
+    assert.equal(await page.innerText('#microphone-check'),'Off');
+    await page.click('#end-consultation');
+    await page.click('[data-consult-mode=audio]');
+    await page.click('#start-consultation');
+    await page.waitForSelector('#toggle-mic');
+    assert.equal(await page.isVisible('#toggle-camera'),false);
+    await page.click('#end-consultation');
+    console.log('SOS focus, notes, preview permission and media controls OK');
     await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+    await nav('records');
+    await page.click('#save-pass');
+    await page.waitForSelector('#offline-readiness:has-text("ready to reopen offline")');
+    await page.fill('#care-dialog input',password);
+    await page.click('#care-dialog form button');
+    await page.waitForFunction(()=>!!localStorage.getItem('gac-passport-v1'));
+    const other = await page.context().newPage();
+    await other.goto(url);
     page.on('requestfailed',r=>console.log('Offline request',new URL(r.url()).pathname));
     await page.context().setOffline(true);
     await page.reload({waitUntil:'domcontentloaded'});
+    await page.click('#open-pass');
+    await page.fill('#care-dialog input',password);
+    await page.click('#care-dialog form button');
+    await page.waitForSelector('#care-dialog pre');
+    assert.match(await page.innerText('#care-dialog pre'), /Sample/);
+    await other.evaluate(()=>localStorage.removeItem('gac-passport-v1'));
+    await page.waitForSelector('#care-dialog',{state:'hidden'});
+    await other.close();
+    console.log('Offline passport and cross-tab removal OK');
     // No authenticated session offline. Exercise the cached module graph directly.
     await page.evaluate(() => import('/js/react-ui.js'));
     await page.waitForSelector('.nav-current-mark',{state:'attached'});

@@ -6,10 +6,11 @@ const {partners} = require('./partnerController');
 const nearbyNames = new Map();
 const maxSessions = 256;
 const lifetimeMs = 30 * 60 * 1000;
+const searchRadiusKm = 25;
 
 function rememberDirectory(session, facilities) {
   if (!session) return;
-  const rows = [...new Map(facilities.slice(0,100).map(({id,name}) => [id,{id,name}])).values()];
+  const rows = facilities.slice(0,100).map(({id,name}) => ({id,name}));
   nearbyNames.delete(session);
   if (!rows.length) return;
   if (nearbyNames.size >= maxSessions) nearbyNames.delete(nearbyNames.keys().next().value);
@@ -42,7 +43,7 @@ async function nearby(req,res) {
     return res.status(400).json({success:false,message:'Please provide valid coordinates.'});
   }
   // Send only approximate coordinates to the public Overpass service.
-  const area = '(around:25000,' + lat.toFixed(3) + ',' + lng.toFixed(3) + ')';
+  const area = '(around:' + searchRadiusKm * 1000 + ',' + lat.toFixed(3) + ',' + lng.toFixed(3) + ')';
   const query = '[out:json][timeout:8];(' +
     'nwr["amenity"~"^(clinic|hospital)$"]' + area + ';' +
     'nwr["healthcare"~"^(centre|clinic|hospital)$"]' + area + ';' +
@@ -57,18 +58,24 @@ async function nearby(req,res) {
     if (!response.ok) throw new Error('Directory unavailable');
     const {elements,remark} = await response.json();
     if (remark || !Array.isArray(elements)) throw new Error('Incomplete directory response');
-    const data = [];
+    const byId = new Map();
     for (const entry of elements) {
+      if (!entry || !['node','way','relation'].includes(entry.type) ||
+          !Number.isSafeInteger(entry.id) || entry.id <= 0) continue;
       const point = entry.center || entry;
-      const name = entry.tags?.name || entry.tags?.['name:en'] || entry.tags?.['name:hi'] || entry.tags?.['name:mr'];
-      if (typeof name !== 'string' || !name.trim() || name.length>200 ||
-          !['node','way','relation'].includes(entry.type) || !Number.isSafeInteger(entry.id) ||
-          !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) continue;
+      if (!Number.isFinite(point.lat) || Math.abs(point.lat)>90 ||
+          !Number.isFinite(point.lon) || Math.abs(point.lon)>180) continue;
+      const name = ['name','name:en','name:hi','name:mr']
+        .map(key => entry.tags?.[key])
+        .find(value => typeof value === 'string' && value.trim() && value.trim().length <= 200);
+      if (!name) continue;
       const facility = {id:'osm-' + entry.type + '-' + entry.id,name:name.trim(),lat:point.lat,lng:point.lon};
       facility.distanceKm = haversine({lat,lng},facility);
-      data.push(facility);
+      if (facility.distanceKm > searchRadiusKm) continue;
+      const previous = byId.get(facility.id);
+      if (!previous || facility.distanceKm < previous.distanceKm) byId.set(facility.id,facility);
     }
-    data.sort((a,b)=>a.distanceKm-b.distanceKm);
+    const data = [...byId.values()].sort((a,b)=>a.distanceKm-b.distanceKm);
     rememberDirectory(req.user?.sessionTokenHash,data);
     return res.json({success:true,data:data.slice(0,8)});
   } catch {

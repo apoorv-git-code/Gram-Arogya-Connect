@@ -118,7 +118,15 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green-dark
 .auth-brand { font-size: 1.12rem; }
 .auth-welcome p { margin: 48px 0 0; font: 500 clamp(2.4rem,4.2vw,3.6rem)/1.12 Georgia, "Nirmala UI", serif; text-wrap: balance; }
 .auth-content { padding: clamp(24px,4vw,56px); margin-block: auto; min-width: 0; }
-.auth-content .language-picker { display: block; width: max-content; margin: 0 0 20px auto; }
+.auth-content .language-picker { float:right; width:max-content; margin:0 0 8px 10px; }
+#auth-subtitle { clear:both; }
+.auth-content .auth-error:empty { display:none; }
+.auth-content .auth-error:not(:empty) { padding:10px 14px; border-radius:12px; background:var(--red-soft); font-size:.94rem; }
+.auth-content .auth-error[data-success] { color:var(--green); background:var(--mint); }
+.auth-content .auth-switch { border-radius:12px; }
+.auth-switch:is(:hover,:focus-visible) { background:var(--mint); }
+#auth-submit[aria-busy=true] { cursor:progress; }
+.remember-row input { flex:none; }
 .language-picker select { width: auto; padding: 8px; min-height: 44px; border-color: var(--line); }
 #auth-form { margin-block: 24px 8px; gap: 16px; }
 #auth-forgot { justify-self: end; margin-top: -10px; }
@@ -175,7 +183,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green-dark
 
 /* Today */
 #today-date { color: var(--muted); font-weight: 600; }
-.care-landscape { border-radius: var(--radius); --scene-width: min(43%, 480px); min-height: clamp(190px,20vw,264px); display: grid; align-items: center; padding: clamp(24px, 3vw, 44px); }
+.care-landscape { overflow: hidden; border-radius: var(--radius); --scene-width: min(43%, 480px); min-height: clamp(190px,20vw,264px); display: grid; align-items: center; padding: clamp(24px, 3vw, 44px); }
 /* Match village.svg's 600 × 330 viewBox and sun at (385,103), radius 72. */
 .theme-scene {
   position: absolute; right: 0; bottom: 0; width: var(--scene-width);
@@ -242,7 +250,10 @@ button.is-selected { border-color: var(--green); }
 .symptom-card span { font-size: 1.3rem; }
 .symptom-note textarea { resize: vertical; min-height: 110px; margin: 8px 0 18px; }
 .help-panel,.consult-setup,.consult-sidebar,.result-card,.booking-panel,.queue-card,#sos-ready { display: grid; gap: 16px; }
-.result-card { margin-top: 20px; }
+.result-card { margin-top: 20px; min-width:0; scroll-margin-bottom:100px; }
+.result-card p { white-space:pre-wrap; overflow-wrap:anywhere; margin-block:8px; }
+.result-card small { color:var(--muted); }
+.call-controls button { min-width:0; overflow-wrap:anywhere; min-height:44px; }
 .result-card.is-urgent { background: var(--red-soft); }
 .schedule-card { padding: 18px; width: 100%; text-align: left; background: var(--mint); border-radius: var(--radius); }
 .device-row,.medicine-row { padding-block: 14px; border-top: 1px solid var(--line); }
@@ -382,6 +393,7 @@ button.is-selected { border-color: var(--green); }
   .guide-panel img { width: 48px; height: 48px; }
 }
 @media (max-width: 900px) {
+  html { scroll-padding-bottom:calc(94px + env(safe-area-inset-bottom)); }
   .sidebar,.view-heading { display: none; }
   .main { margin: 0; }
   .topbar__mobile-brand { display: flex; }
@@ -406,8 +418,9 @@ button.is-selected { border-color: var(--green); }
   .auth-brand { font-size: 1rem; }
   .brand-logo { width: 38px; height: 38px; }
   .auth-content { padding: 18px; }
-  .auth-content .language-picker { float: right; margin: 0 0 8px 8px; }
-  #auth-subtitle { clear: both; }
+  #auth-form { margin-top:16px; gap:12px; }
+  .auth-tools { gap:0 12px; }
+  .auth-tools > * { text-align:center; }
   .care-columns,.flow-layout,.teleconsult-layout,.appointments-layout,.medicine-layout,.records-layout { grid-template-columns: minmax(0,1fr); }
   .topbar__mobile-brand strong { display: none; }
   .topbar,.topbar__actions { gap: 8px; }
@@ -465,7 +478,8 @@ button.is-selected { border-color: var(--green); }
 
 /* Sun and moon: the sky bodies sit behind a separate copy of the landscape. */
 .has-sky.has-sky { background-image: none; }
-.theme-scene { clip-path: inset(-100% -20% 0 -20%); }
+.theme-scene { clip-path: inset(-100% -20% 0 -200%); }
+.low-data .theme-scene { clip-path:none; }
 .theme-sun { overflow: visible; background: none; }
 .theme-sun::before, .theme-sun::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
 .theme-sun::before { background: #ffda85; box-shadow: 0 0 0 18px #ffde8d17; }

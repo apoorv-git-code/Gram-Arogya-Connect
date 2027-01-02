@@ -3,9 +3,9 @@
 // Change the revision whenever a shell asset changes. Leave existing tabs on
 // their current revision until the browser activates the new worker.
 const PREFIX = 'gram-arogya-';
-const CACHE = PREFIX + 'shell-20261231-23';
-// Revision 20 shipped the same recordings. Remove this shortcut when audio changes.
-const AUDIO_SOURCE = PREFIX + 'shell-20261231-20';
+const CACHE = PREFIX + 'shell-20270102-24';
+// Revision 23 shipped the same recordings. Remove this shortcut when audio changes.
+const AUDIO_SOURCE = PREFIX + 'shell-20261231-23';
 importScripts('/js/phrases.js');
 const CLIPS = new Set(self.SunitaPhrases.urls.filter(path =>
   /^\/audio\/sunita\/(en|hi|mr)\/[a-z0-9_-]+\.(?:mp3|wav)$/i.test(path)));

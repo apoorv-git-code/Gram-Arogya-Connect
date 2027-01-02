@@ -4,6 +4,7 @@ let queueRevision = 0;
 let visitRevision = 0;
 let visitSlots = [];
 let visitDay;
+let visitContext;
 let savingVisit = false;
 
 const istStamp = (days = 0) => new Date(Date.now() + 330 * 60000 + days * 86400000).toISOString().slice(0,16);
@@ -239,6 +240,9 @@ function bindFacilitySuggestions() {
 let facilitySuggestions;
 window.openPhcMap = () => {
   facilitySuggestions.reset();
+  $('#location-status').textContent = '';
+  $('#phc-options').replaceChildren();
+  $('.map-attribution').hidden = true;
   const section = $('#partner-list');
   section.hidden = true;
   visitAPI('facilities/partners').then(({data}) => {
@@ -322,20 +326,35 @@ async function selectPhc(phc) {
 }
 
 function renderDates() {
-  const dates = Array.from({length:7},(_,i) => istStamp(i).slice(0,10));
-  if (!dates.includes(visitDay)) visitDay = dates[istStamp().slice(11) >= '18:30' ? 1 : 0];
-  $('#date-options').replaceChildren(...dates.map(date => {
+  const now = istStamp();
+  const start = Date.parse(now.slice(0,10) + 'T00:00Z');
+  const dates = Array.from({length:7},(_,i) => new Date(start + i * 86400000).toISOString().slice(0,10));
+  if (!dates.includes(visitDay)) visitDay = dates[now.slice(11) >= '18:30' ? 1 : 0];
+  const area = $('#date-options');
+  const weekday = new Intl.DateTimeFormat(state.language + '-IN',{timeZone:'UTC',weekday:'short'});
+  area.replaceChildren(...dates.map((date,index) => {
     const b = document.createElement('button');
+    b.dataset.day = date;
     b.className = 'option-button' + (date === visitDay ? ' is-selected' : '');
     b.setAttribute('aria-pressed',String(date === visitDay));
-    b.textContent = visitDate(date);
+    const label = document.createElement('small');
+    label.textContent = index ? weekday.format(new Date(date)) : tr('Today','आज','आज');
+    b.append(label,visitDate(date));
     b.onclick = () => {
       visitDay = date;
-      renderDates();
+      selectOption(area,b);
       refreshQueue();
     };
     return b;
   }));
+}
+
+// Update the pressed state in place so keyboard focus stays on the chosen option.
+function selectOption(area,chosen) {
+  for (const button of area.children) {
+    button.classList.toggle('is-selected',button === chosen);
+    button.setAttribute('aria-pressed',String(button === chosen));
+  }
 }
 
 function renderSlots() {
@@ -345,7 +364,11 @@ function renderSlots() {
     b.className = 'option-button' + (state.selectedSlot === slot ? ' is-selected' : '');
     b.setAttribute('aria-pressed',String(state.selectedSlot === slot));
     b.textContent = slot;
-    b.onclick = () => {state.selectedSlot = slot; renderSlots();};
+    b.onclick = () => {
+      state.selectedSlot = slot;
+      selectOption(area,b);
+      $('#book-button').disabled = savingVisit;
+    };
     return b;
   }));
   if (!visitSlots.length) area.textContent = $('#facility-select').value ? translate('No times available. Try another date.') : translate('Choose a facility first.');
@@ -370,14 +393,25 @@ function showPasses(visits) {
     $('h3',card).textContent = visit.facility;
     $('p',card).textContent = [visit.dependentName || currentUser.name,visitDate(visit.date),visit.slot + ' IST'].join(' · ');
     $('strong',card).textContent = visit.tokenNumber;
-    $('button',card).onclick = async () => {
-      if (!confirm('Cancel the visit at ' + visit.facility + ' on ' + visitDate(visit.date) + ' at ' + visit.slot + '?')) return;
+    $('button',card).onclick = async event => {
+      const cancel = event.currentTarget;
+      if (!confirm(tr('Cancel this visit?','यह मुलाकात रद्द करें?','ही भेट रद्द करायची?') + '\n' + visit.facility + '\n' + $('p',card).textContent)) return;
+      cancel.disabled = true;
+      const owner = currentUser.patientId;
       try {
         await visitAPI('appointments/' + encodeURIComponent(visit.tokenNumber),{method:'DELETE'});
-        card.remove();
-        showPasses(visits.filter(v => v.tokenNumber !== visit.tokenNumber));
+        if (currentUser?.patientId !== owner) return;
+        if (card.isConnected) showPasses(visits.filter(v => v.tokenNumber !== visit.tokenNumber));
+        showToast(tr('Visit cancelled','मुलाकात रद्द हुई','भेट रद्द केली'),
+          localStorage.getItem(offlinePassKey)
+            ? tr('Saved offline copies stay unchanged.','ऑफ़लाइन सहेजी हुई प्रतियाँ नहीं बदलतीं।','ऑफलाइन जतन केलेल्या प्रती बदलत नाहीत.')
+            : visit.facility);
         await fetchQueue();
-      } catch (error) { showToast('Unable to cancel',error.message,'!'); }
+      } catch (error) {
+        if (!card.isConnected) return;
+        cancel.disabled = !navigator.onLine;
+        showToast(tr('Unable to cancel','रद्द नहीं कर सके','रद्द करता आले नाही'),error.message,'!');
+      }
     };
     return card;
   }));
@@ -405,13 +439,16 @@ async function bookAppointment() {
   status.textContent = translate('Saving…');
   try {
     const {data} = await visitAPI('appointments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if (currentUser?.patientId !== owner) return;
+    if (currentUser?.patientId !== owner || visitName() !== body.dependentName) return;
+    state.selectedSlot = null;
     status.textContent = translate('Pass saved. Check with the facility before travelling.');
     showPasses([data]);
     await loadPasses();
     $('#booking-confirmation').scrollIntoView({block:'nearest'});
   } catch (error) {
-    status.textContent = error.message + ' Refresh your passes before retrying.';
+    if (currentUser?.patientId === owner && visitName() === body.dependentName) {
+      status.textContent = error.message + ' ' + tr('Refresh your passes before retrying.','फिर कोशिश करने से पहले अपने पास रीफ़्रेश करें।','पुन्हा प्रयत्न करण्यापूर्वी तुमचे पास रिफ्रेश करा.');
+    }
   } finally {
     savingVisit = false;
     await refreshQueue();
@@ -420,7 +457,11 @@ async function bookAppointment() {
 
 async function refreshQueue() {
   const revision = ++queueRevision;
+  if ($('#date-options').firstElementChild?.dataset.day !== istStamp().slice(0,10)) renderDates();
   const facility = $('#facility-select').value;
+  const context = JSON.stringify([currentUser?.patientId,visitName(),facility,currentUser?.selectedPhc?.id,visitDay]);
+  if (context !== visitContext) state.selectedSlot = null;
+  visitContext = context;
   $('#now-serving').textContent = $('#queue-count').textContent = '—';
   $('#queue-wait').textContent = visitDate(visitDay);
   visitSlots = [];
@@ -437,9 +478,13 @@ async function refreshQueue() {
   note.textContent = translate('Checking times…');
   $('#slot-options').textContent = note.textContent;
   try {
-    const {data} = await visitAPI('queue?' + new URLSearchParams({facility,date:visitDay}));
+    // Keep family names out of URLs and encode non-ASCII names for HTTP headers.
+    const {data} = await visitAPI('queue?' + new URLSearchParams({facility,date:visitDay}),{
+      headers:{'X-Visit-Member':encodeURIComponent(visitName())}
+    });
     if (revision !== queueRevision) return;
     visitSlots = data.available;
+    if (!visitSlots.includes(state.selectedSlot)) state.selectedSlot = null;
     $('#now-serving').textContent = data.queuePosition ?? '—';
     $('#queue-count').textContent = data.totalInQueue;
     note.textContent = translate('App visits only · Updated ') + new Date().toLocaleTimeString();
@@ -460,6 +505,8 @@ function resetVisits() {
   visitRevision++;
   visitSlots = [];
   visitDay = null;
+  visitContext = null;
+  state.selectedSlot = null;
   updateVisitFacility(null);
   showPasses([]);
   renderDates();
@@ -487,8 +534,19 @@ function initRealtimeQueue() {
     document.head.append(script);
     return;
   }
-  if (state.socket?.connected) return;
+  if (state.socket) {
+    if (!state.socket.connected) state.socket.connect();
+    return;
+  }
   state.socket = window.io();
+  // A desk update can land after "online" fires but before the socket rejoins.
+  let reconnecting = false;
+  state.socket.on('disconnect', () => { reconnecting = true; });
+  state.socket.on('connect_error', () => { reconnecting = true; });
+  state.socket.on('connect', () => {
+    if (reconnecting && currentUser && !lowData()) fetchQueue();
+    reconnecting = false;
+  });
   state.socket.on('queue:update',data => { if (data.refresh && currentUser) data.passes ? fetchQueue() : refreshQueue(); });
 }
 
@@ -496,13 +554,10 @@ document.addEventListener('DOMContentLoaded',() => {
   $('#choose-facility').onclick = () => openModal('location');
   facilitySuggestions = bindFacilitySuggestions();
   $('#queue-refresh').onclick = fetchQueue;
-  const preview = $('[data-view="teleconsult"]');
-  new MutationObserver(() => {if (!preview.classList.contains('is-active')) endConsultation();})
-    .observe(preview,{attributes:true,attributeFilter:['class']});
-  $('#symptom-grid').addEventListener('click',() => $('#triage-result').hidden = true);
-  $('#symptom-details').addEventListener('input',() => $('#triage-result').hidden = true);
-  window.addEventListener('pagehide',endConsultation);
-  window.addEventListener('online',fetchQueue);
+  window.addEventListener('online', () => {
+    fetchQueue();
+    initRealtimeQueue();
+  });
   window.addEventListener('offline',refreshQueue);
   runDeviceCheck();
 });

@@ -225,57 +225,82 @@ function renderBasicCare({next: {title, detail, action, go}, rows, onNavigate}) 
 function renderMedicines() {
   const list = daily(), done = list.filter(r=>r.taken === dateKey()).length;
   const percent = list.length ? Math.round(100*done/list.length) : 0;
-  $('#dose-summary').textContent = translate('Today') + ' · ' + done + '/' + list.length;
+  $('#dose-summary').textContent = translate('Today') + (list.length ? ' · ' + done + '/' + list.length : '');
+  $('.adherence-ring').hidden = !list.length;
   $('#adherence-value').textContent = percent+'%';
   $('.adherence-ring').style.background = 'conic-gradient(var(--green) '+percent+'%,var(--line) 0)';
-  $('#medicine-list').replaceChildren();
+  const container = $('#medicine-list');
+  container.replaceChildren();
+  if (!list.length) {
+    const note = document.createElement('p');
+    note.textContent = tr('No reminders yet. Add a medicine and time to start tracking doses here.','अभी कोई रिमाइंडर नहीं है। खुराक का हिसाब रखने के लिए दवा और समय जोड़ें।','अजून आठवणी नाहीत. डोसची नोंद ठेवण्यासाठी औषध आणि वेळ जोडा.');
+    container.append(note);
+  }
   list.forEach((r,i)=>{
     const row = document.createElement('div');
     row.className='care-controls';
     const taken = r.taken === dateKey();
-    row.innerHTML='<strong></strong><button class="btn btn--quiet"></button><button class="text-btn">×</button>';
-    $('strong',row).textContent=r.time+' · '+r.name;
+    row.innerHTML='<strong><time></time></strong><button class="btn btn--quiet"></button><button class="text-btn">×</button>';
+    $('time',row).textContent=r.time;
+    $('strong',row).append(r.name);
     const [mark,remove] = $$('button',row);
     mark.textContent=translate(taken?'✓ Taken':'Mark taken');
     mark.setAttribute('aria-pressed',String(taken));
-    mark.onclick=()=>{r.taken=taken?'':dateKey(); renderMedicines(); saveHousehold();};
+    mark.setAttribute('aria-label',mark.textContent+' · '+r.name+' · '+r.time);
+    mark.onclick=()=>{
+      r.taken=r.taken===dateKey()?'':dateKey();
+      renderMedicines();
+      $('button',container.children[i]).focus({preventScroll:true});
+      saveHousehold();
+    };
     remove.setAttribute('aria-label',translate('Remove')+' '+r.name);
     remove.onclick=()=>{if(confirm(translate('Remove')+' '+r.name+'?')){list.splice(i,1);renderMedicines();saveHousehold();}};
-    $('#medicine-list').append(row);
+    container.append(row);
   });
   renderToday();
 }
 
 function panel(title,html) {
   const dialog = $('#care-dialog');
-  dialog.innerHTML='<header><h2></h2><button class="close-button" aria-label="Close">×</button></header>'+html;
+  dialog.innerHTML='<header><h2 id="care-title"></h2><button class="close-button">×</button></header>'+html;
+  dialog.setAttribute('aria-labelledby','care-title');
+  $('.close-button',dialog).setAttribute('aria-label',translate('Close'));
   $('h2',dialog).textContent = title;
   $('.close-button',dialog).onclick=()=>dialog.close();
   if (!dialog.open) dialog.showModal();
+  else $('.close-button',dialog).focus();
+  dialog.scrollTop=0;
   return dialog;
 }
 function family() {
   const d = panel(tr('Family','परिवार','कुटुंब'), `
     <div id="family-list"></div><form class="care-form">
     <label>${translate('Full name')}<input required maxlength="60" name="person"></label>
-    <label><input type="checkbox" required> ${tr('I have permission to manage this profile.','मुझे अनुमति मिली है।','मला परवानगी आहे.')}</label>
+    <label class="family-consent"><input type="checkbox" required> ${tr('I have permission to manage this profile.','मुझे अनुमति मिली है।','मला परवानगी आहे.')}</label>
     <p>${tr('Profiles, reminders and scans stay on this device. Booking sends the name to the clinic system.','प्रोफ़ाइल, रिमाइंडर और स्कैन इस डिवाइस पर रहते हैं। बुकिंग में नाम भेजा जाएगा।','प्रोफाइल, आठवणी व स्कॅन या उपकरणावर राहतात. भेट नोंदवताना नाव पाठवले जाईल.')}</p>
     <button class="btn btn--primary">${tr('Add member','सदस्य जोड़ें','सदस्य जोडा')}</button></form>`);
   household.people.forEach((p,i)=>{
     const b=document.createElement('button');
     b.className='care-row';
-    b.textContent=(i===household.active?'✓ ':'')+(p.profile || primaryProfile).name;
-    b.onclick=()=>switchMember(i);
+    b.textContent=(p.profile || primaryProfile).name;
+    if (i===household.active) b.setAttribute('aria-current','true');
+    b.onclick=()=>i===household.active ? d.close() : switchMember(i);
     $('#family-list').append(b);
   });
+  const person=$('[name=person]',d);
+  person.oninput=()=>person.setCustomValidity('');
   $('form',d).onsubmit=async e=>{
     e.preventDefault();
-    const name=e.target.person.value.trim();
-    if (!name || household.people.some(p=>(p.profile || primaryProfile).name.toLowerCase()===name.toLowerCase()))
-      return e.target.person.reportValidity() && alert(tr('Choose a unique name','अलग नाम चुनें','वेगळे नाव निवडा'));
+    const name=person.value.trim().replace(/\s+/g,' ');
+    if (!name || household.people.some(p=>(p.profile || primaryProfile).name.trim().replace(/\s+/g,' ').toLowerCase()===name.toLowerCase())) {
+      person.setCustomValidity(tr('Choose a unique name','अलग नाम चुनें','वेगळे नाव निवडा'));
+      return person.reportValidity();
+    }
+    const family=household;
+    $('button',e.target).disabled=true;
     household.people.push({profile:{...defaultProfile,name},reminders:[],scans:[]});
     await saveHousehold();
-    switchMember(household.people.length-1);
+    if (family===household && d.open && person.isConnected) switchMember(household.people.length-1);
   };
 }
 let pendingTheme = '', themeTimer, sunburst;
@@ -380,39 +405,62 @@ function summary() {
 }
 function passport(save, passes = false) {
   const title = passes ? tr('Offline passes','ऑफ़लाइन पास','ऑफलाइन पास') : translate('Health records');
+  const id = passes ? offlinePassKey : 'gac-passport-v1';
+  const original = localStorage.getItem(id);
+  if (!save && !original) {
+    if (passes) {
+      renderOffline();
+      return;
+    }
+    panel(title, '<p>' + tr('No passport saved in this browser. Sign in and save one from Health records.','इस ब्राउज़र में पासपोर्ट नहीं है। लॉग इन करके स्वास्थ्य रिकॉर्ड से सहेजें।','या ब्राउझरमध्ये पासपोर्ट नाही. लॉग इन करून आरोग्य नोंदींमधून जतन करा.') + '</p>');
+    return;
+  }
   const d=panel(title,`<form class="care-form">
-    <p>${tr('One snapshot per device. Saving replaces the previous copy. Use a unique passphrase.','एक बार में एक प्रति। नई प्रति पुरानी को बदल देगी। अलग पासफ़्रेज़ चुनें।','एकच प्रत साठवता येते. नवीन प्रत जुनी बदलेल. वेगळा पासफ्रेज वापरा.')}</p>
+    ${save ? '<p id="offline-readiness" role="status">'+offlineReadiness()+'</p>' : ''}
+    <p>${save ? tr('Use a unique passphrase. Saving replaces the previous copy in this browser.','अलग पासफ़्रेज़ चुनें। नई प्रति इस ब्राउज़र की पुरानी प्रति बदल देगी।','वेगळा पासफ्रेज वापरा. नवीन प्रत या ब्राउझरमधील जुनी प्रत बदलेल.') : tr('Enter the passphrase you chose when saving this copy.','इस प्रति को सहेजते समय चुना गया पासफ़्रेज़ डालें।','ही प्रत जतन करताना निवडलेला पासफ्रेज टाका.')}</p>
     <label>${tr('Passphrase · 12+ characters','पासफ़्रेज़ · 12+ अक्षर','पासफ्रेज · 12+ अक्षरे')}<input type="password" name="secret" required minlength="12" autocomplete="off"></label>
     <button class="btn btn--primary">${passes ? passLabel(save) : translate(save?'Save offline passport':'Open offline passport')}</button>
-    <p role="status"></p></form>`);
+    <p role="alert"></p></form>`);
   const form=$('form',d);
+  if (!passes) form.dataset.offlinePassport = 'true';
   form.onsubmit=async e=>{
     e.preventDefault();
     const password=e.target.secret.value;
     $('button',form).disabled=true;
     try {
-      const id=passes ? offlinePassKey : 'gac-passport-v1';
       if(save){
         const salt=randomBytes(16);
         const snapshot = passes ? passSnapshot() : summary();
         const encrypted = await seal(await derive(password,salt),salt,snapshot);
         if (!d.open || !form.isConnected) return;
+        if (localStorage.getItem(id) !== original) {
+          $('[role=alert]',form).textContent=tr('Copy changed in another tab. Close and try again.','दूसरे टैब में प्रति बदल गई। बंद करके फिर प्रयास करें।','दुसऱ्या टॅबमध्ये प्रत बदलली. बंद करून पुन्हा प्रयत्न करा.');
+          return;
+        }
         localStorage.setItem(id,encrypted);
         renderOffline();
         d.close();
-        showToast(translate('Saved on this device'),state.profile.name);
+        showToast(translate('Saved on this device'),offlineReadiness());
       }else{
-        const entry=JSON.parse(localStorage.getItem(id));
+        const entry=JSON.parse(original);
         const value=await unseal(await derive(password,decode(entry.salt)),entry);
-        if (!d.open || !form.isConnected) return;
+        if (!d.open || !form.isConnected || localStorage.getItem(id) !== original) return;
         panel(title,'<div class="offline-copy"></div><button class="text-btn">'+translate('Remove')+'</button>');
         const copy=$('.offline-copy',d);
         if (passes) renderPassSnapshot(copy,value);
-        else copy.appendChild(document.createElement('pre')).textContent=value;
-        $('.text-btn',d).onclick=()=>{localStorage.removeItem(id);renderOffline();d.close();};
+        else {
+          copy.dataset.offlinePassport = 'true';
+          copy.appendChild(document.createElement('pre')).textContent=value;
+        }
+        $('.text-btn',d).onclick=()=>{
+          if (!confirm(tr('Remove this saved copy from this browser?','इस ब्राउज़र से सहेजी गई प्रति हटाएँ?','या ब्राउझरमधून जतन केलेली प्रत काढायची?'))) return;
+          if (localStorage.getItem(id) === original) localStorage.removeItem(id);
+          renderOffline();
+          d.close();
+        };
       }
     }catch{
-      $('[role=status]',form).textContent=tr('Check your passphrase and device storage.','पासफ़्रेज़ और स्टोरेज जाँचें।','पासफ्रेज आणि स्टोरेज तपासा.');
+      $('[role=alert]',form).textContent=tr('Check your passphrase and device storage.','पासफ़्रेज़ और स्टोरेज जाँचें।','पासफ्रेज आणि स्टोरेज तपासा.');
     } finally {
       $('button',form).disabled=false;
     }
@@ -426,9 +474,18 @@ function renderScans(){
     b.className='care-row';
     b.textContent=translate('Prescription scans')+' · '+scan.date+' · '+(i+1);
     b.onclick=()=>{
-      const d=panel(scan.date,'<img alt="Prescription"><button class="text-btn">'+translate('Remove')+'</button>');
+      const d=panel(scan.date,'<img alt=""><button class="text-btn">'+translate('Remove')+'</button>');
+      $('img',d).alt=b.textContent;
       $('img',d).src=scan.src;
-      $('.text-btn',d).onclick=()=>{member().scans.splice(i,1);saveHousehold();renderScans();d.close();};
+      $('.text-btn',d).onclick=async e=>{
+        if (!confirm(tr('Remove this scan from this device?','इस डिवाइस से यह स्कैन हटाएँ?','या डिव्हाइसवरून हा स्कॅन काढायचा?'))) return;
+        const owner=member(), button=e.currentTarget;
+        button.disabled=true;
+        owner.scans.splice(i,1);
+        if (!await saveHousehold()) owner.scans.splice(i,0,scan);
+        if (owner===member()) renderScans();
+        if (button.isConnected) d.close();
+      };
     };
     list.append(b);
   });
@@ -444,13 +501,17 @@ async function addScan(e){
     const canvas=document.createElement('canvas');
     canvas.width=bitmap.width*scale;
     canvas.height=bitmap.height*scale;
-    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const context=canvas.getContext('2d');
+    context.fillStyle='white';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
     bitmap.close();
+    if (owner!==member()) return;
     const scan={date:dateKey(),src:canvas.toDataURL('image/jpeg',0.84)};
     owner.scans.push(scan);
     if(!await saveHousehold()) owner.scans.splice(owner.scans.indexOf(scan),1);
-    renderScans();
-  }catch{showToast('Cannot read scan','Choose a JPEG, PNG or WebP under 12 MB.','!');}
+    if (owner===member()) renderScans();
+  }catch{showToast(tr('Cannot read scan','स्कैन नहीं पढ़ सके','स्कॅन वाचता आला नाही'),tr('Choose a JPEG, PNG or WebP under 12 MB.','12 MB से छोटी JPEG, PNG या WebP चुनें।','12 MB पेक्षा लहान JPEG, PNG किंवा WebP निवडा.'),'!');}
 }
 function refreshLabels(){
   const reg=authMode==='register';
@@ -502,11 +563,20 @@ function initCare(){
   $('#care-dialog').onclose=e=>{if(!e.target.open)e.target.replaceChildren();};
   $('#who').onclick=family;
   $$('[data-action=more]').forEach(b=>b.onclick=more);
-  $('#reminder').onsubmit=e=>{
+  $('#dose-summary').setAttribute('aria-live','polite');
+  const reminder=$('#reminder');
+  reminder.oninput=()=>reminder.medicine.setCustomValidity('');
+  reminder.onreset=()=>reminder.medicine.setCustomValidity('');
+  reminder.onsubmit=e=>{
     e.preventDefault();
     const form=e.target;
-    const name=form.medicine.value.trim();
-    if(!name)return;
+    const name=form.medicine.value.trim().replace(/\s+/g,' ');
+    if (!name || daily().some(r=>r.time===form.time.value && r.name.toLowerCase()===name.toLowerCase())) {
+      form.medicine.setCustomValidity(!name
+        ? tr('Enter a medicine name.','दवा का नाम लिखें।','औषधाचे नाव लिहा.')
+        : tr('This reminder already exists at that time.','इस समय के लिए यह रिमाइंडर पहले से है।','या वेळेसाठी ही आठवण आधीच आहे.'));
+      return form.medicine.reportValidity();
+    }
     daily().push({name,time:form.time.value});
     daily().sort((a,b)=>a.time.localeCompare(b.time));
     saveHousehold(); form.reset();renderMedicines();

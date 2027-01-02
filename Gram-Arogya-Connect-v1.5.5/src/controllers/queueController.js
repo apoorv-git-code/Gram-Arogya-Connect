@@ -29,15 +29,26 @@ async function getQueue(req,res,next) {
     const date = req.query.date || indiaClock().slice(0,10);
     if (!facility) return res.json({success:true,data:getSnapshot()});
     if (facility.length > 200 || !validDate(date)) return res.status(400).json({success:false,message:'Check facility and date.'});
-    const rows = await Appointment.find({facilityKey:facilityKey(req,facility), date, status:'confirmed'})
-      .select('slot patientId tokenNumber').sort({slot:1}).lean();
+    let dependentName;
+    try {
+      dependentName = decodeURIComponent(req.headers?.['x-visit-member'] || '').trim();
+    } catch {
+      return res.status(400).json({success:false,message:'Check the family member name.'});
+    }
+    if (dependentName.length > 100) return res.status(400).json({success:false,message:'Check the family member name.'});
+    // Match both unique booking constraints without counting visits elsewhere in this queue.
+    const key = facilityKey(req,facility);
+    const patientId = req.user.patientId;
+    const rows = await Appointment.find({date,status:'confirmed',$or:[
+      {facilityKey:key},{patientId,dependentName}
+    ]}).select('slot patientId dependentName facilityKey').sort({slot:1}).lean();
     const remaining = availableSlots(date);
-    const upcoming = rows.filter(row => remaining.includes(row.slot));
-    const position = upcoming.findIndex(row => row.patientId === req.user.patientId);
+    const upcoming = rows.filter(row => row.facilityKey === key && remaining.includes(row.slot));
+    const position = upcoming.findIndex(row => row.patientId === patientId && (row.dependentName || '') === dependentName);
     res.json({success:true,data:{
       facility,date,totalInQueue:upcoming.length,
       queuePosition:position < 0 ? null : position + 1,
-      available:remaining.filter(slot => !upcoming.some(row => row.slot === slot))
+      available:remaining.filter(slot => !rows.some(row => row.slot === slot))
     }});
   } catch (error) {next(error);}
 }

@@ -42,14 +42,45 @@ test('visit pass retains selected date and member, QR contains token only',async
 test('queue excludes occupied slots and other patients’ identifiers',async t => {
   t.mock.method(Appointment,'find',query => {
     assert.equal(query.date,tomorrow);
-    assert.equal(query.facilityKey,'example phc');
-    return {select(){return this;},sort(){return this;},lean(){return [{slot:'09:00',patientId:'other'},{slot:'11:30',patientId:'p'}];}};
+    assert.deepEqual(query.$or,[{facilityKey:'example phc'},{patientId:'p',dependentName:''}]);
+    return {select(){return this;},sort(){return this;},lean(){return [
+      {slot:'09:00',patientId:'other',facilityKey:'example phc'},
+      {slot:'11:30',patientId:'p',facilityKey:'example phc'}
+    ];}};
   });
   const res = response();
   await queue.getQueue(req,res,assert.fail);
   assert.equal(res.payload.data.queuePosition,2);
   assert.equal(res.payload.data.available.includes('09:00'),false);
   assert.equal(JSON.stringify(res.payload).includes('other'),false);
+});
+
+test('queue position belongs to the active member and conflicts elsewhere only block time',async t => {
+  const dependentName = 'सुमन देवी';
+  const facilityKey = 'example phc';
+  t.mock.method(Appointment,'find',query => {
+    assert.deepEqual(query.$or,[{facilityKey},{patientId:'p',dependentName}]);
+    return {select(){return this;},sort(){return this;},lean(){return [
+      {slot:'09:00',patientId:'p',facilityKey,dependentName:''},
+      {slot:'11:30',patientId:'p',facilityKey:'elsewhere',dependentName},
+      {slot:'14:00',patientId:'p',facilityKey,dependentName}
+    ];}};
+  });
+  const res = response();
+  await queue.getQueue({...req,headers:{'x-visit-member':encodeURIComponent(dependentName)}},res,assert.fail);
+  assert.equal(res.payload.data.queuePosition,2);
+  assert.equal(res.payload.data.totalInQueue,2);
+  assert.deepEqual(res.payload.data.available,['15:30','17:00','18:30']);
+  assert.equal(JSON.stringify(res.payload).includes(dependentName),false);
+});
+
+test('malformed or oversized member headers are rejected before queue lookup',async t => {
+  t.mock.method(Appointment,'find',assert.fail);
+  for (const value of ['%AA','a'.repeat(101)]) {
+    const res = response();
+    await queue.getQueue({...req,headers:{'x-visit-member':value}},res,assert.fail);
+    assert.equal(res.code,400);
+  }
 });
 
 test('concurrent slot collision is 409 and cancellation is scoped to patient',async t => {

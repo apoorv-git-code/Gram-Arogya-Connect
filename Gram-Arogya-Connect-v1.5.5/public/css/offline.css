@@ -15,6 +15,8 @@
 }
 .offline-actions:empty, #offline-notice[hidden] { display:none; }
 .offline-copy { overflow-wrap:anywhere; }
+#offline-readiness {background:var(--mint);color:var(--ink);padding:12px 14px;border-radius:12px}
+.offline-copy > p {color:var(--muted);line-height:1.55;margin-bottom:12px}
 .offline-copy article {
   display:flex;
   align-items:center;
@@ -23,5 +25,5 @@
   padding:14px 0;
   border-top:1px solid var(--line);
 }
-#care-dialog .offline-copy img { max-width:156px; border-radius:10px; }
+#care-dialog .offline-copy img { max-width:156px; border-radius:10px; padding:8px; background:white; margin-inline:auto; }
 #care-dialog .offline-copy article pre { flex:1 1 180px; min-width:0; margin:0; }

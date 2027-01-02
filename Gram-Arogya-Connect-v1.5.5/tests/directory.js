@@ -26,6 +26,21 @@ test('directory serves only public names from partners and this session’s near
   assert.equal(fetch.mock.callCount(),1);
 });
 
+test('bad entries cannot hide valid nearby facilities or fill the picker with duplicates',async t => {
+  const elements = [
+    null, hospital(-1), {...hospital(1),lon:433.9}, {...hospital(2),lat:18.8},
+    {...hospital(3),lat:18.6}, {...hospital(3),tags:{name:'  ','name:hi':' अस्पताल '}},
+    ...Array.from({length:10},()=>hospital(4)),
+    {...hospital(4),type:'way',center:{lat:18.55,lon:73.9}}
+  ];
+  t.mock.method(global,'fetch',async () => ({ok:true,json:async()=>({elements})}));
+  const req = request('mixed');
+  const rows = await nearby(req,response);
+  assert.deepEqual(rows.map(row=>row.id),['osm-node-3','osm-node-4','osm-way-4']);
+  assert.equal(rows[0].name,'अस्पताल');
+  assert.deepEqual(suggestions(req,response),[partner,...rows.map(({id,name})=>({id,name}))]);
+});
+
 test('nearby suggestions are bounded, replaced by a new search and expire',async t => {
   let now = 1000;
   t.mock.method(Date,'now',()=>now);

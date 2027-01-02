@@ -13,6 +13,10 @@ small,footer,#details,#intro p,#sync,.slot,#rows p {color:var(--muted)}
 #lookup > small {margin-top:-8px}
 footer,#visit {padding-top:18px;margin-top:20px;border-top:1px solid var(--line);font-size:.88rem}
 #details,#record {margin:6px 0 16px}
+#name {scroll-margin:24px}
+#token {text-transform:uppercase}
+.check input {margin:2px 0 0}
+#visit .btn {width:100%}
 #status:not(:empty),#next {margin-top:15px}
 #status,#record {color:var(--green);font-weight:650}
 ol {padding:0;counter-reset:steps;list-style:none}
@@ -35,7 +39,7 @@ li::before {position:absolute;left:0;counter-increment:steps;content:counter(ste
 .booked {color:var(--ink)}
 .booked span {background:var(--mint);color:var(--green);padding:4px 10px;border-radius:9px;font-size:.88rem;font-weight:650}
 @media(max-width:850px){
-  .workspace {grid-template-columns:1fr}
+  .workspace {grid-template-columns:minmax(0,1fr)}
   main {max-width:640px}
   .care-landscape {--scene-width:42%;padding:22px 18px 24%}
   .care-landscape > div:first-child {max-width:100%}
@@ -50,4 +54,12 @@ li::before {position:absolute;left:0;counter-increment:steps;content:counter(ste
   .booked span {padding:4px 6px}
   .panel {padding:16px}
   .panel h2 {font-size:1.15rem}
+  #schedule .bar {flex-wrap:wrap}
+  #filter {max-width:100%;min-height:44px}
+  #refresh {padding:8px 10px;gap:5px}
+  #days {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  #days button {font-size:.82rem}
+}
+@media print {
+  #lookup,#link,button,#status {display:none}
 }

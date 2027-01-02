@@ -12,6 +12,8 @@ function passLabel(save) {
 }
 
 function passSnapshot() {
+  // A refresh may remove the last pass while the passphrase form is open.
+  if (!visiblePasses.length) throw new Error('No available passes');
   return {
     saved: new Date().toISOString(),
     visits: visiblePasses.map(({facility, date, slot, tokenNumber, qrSvg, dependentName}) =>
@@ -20,6 +22,7 @@ function passSnapshot() {
 }
 
 function renderPassSnapshot(copy, {saved, visits}) {
+  copy.dataset.offlinePasses = '';
   const note = document.createElement('p');
   note.textContent = tr('Offline copy · Check changes with the clinic','ऑफ़लाइन प्रति · बदलाव की पुष्टि क्लिनिक से करें','ऑफलाइन प्रत · बदल क्लिनिककडे तपासा')
     + ' · ' + new Date(saved).toLocaleString(languageConfig[state.language].locale);
@@ -48,7 +51,12 @@ function offlineButton(label, action) {
 const passActions = document.createElement('div');
 passActions.className = 'offline-actions';
 $('#booking-confirmation').after(passActions);
-const unlockPasses = offlineButton('', () => passport(false,true));
+function openPassDialog(save) {
+  passport(save,true);
+  const form = $('#care-dialog form');
+  if (form) form.dataset.offlinePasses = save ? 'save' : 'open';
+}
+const unlockPasses = offlineButton('', () => openPassDialog(false));
 $('#open-pass').after(unlockPasses);
 const loginNotice = document.createElement('p');
 loginNotice.setAttribute('role','status');
@@ -77,14 +85,25 @@ function renderOffline() {
   unlockPasses.hidden = !localStorage.getItem(offlinePassKey);
   unlockPasses.textContent = passLabel(false);
   passActions.replaceChildren();
-  if (visiblePasses.length) passActions.append(offlineButton(passLabel(true), () => passport(true,true)));
-  if (!unlockPasses.hidden) passActions.append(offlineButton(passLabel(false), () => passport(false,true)));
+  if (visiblePasses.length) passActions.append(offlineButton(passLabel(true), () => openPassDialog(true)));
+  if (!unlockPasses.hidden) passActions.append(offlineButton(passLabel(false), () => openPassDialog(false)));
 }
 
 document.addEventListener('visits:updated', event => {
   visiblePasses = event.detail.visits;
+  const dialog = $('#care-dialog');
+  if (!visiblePasses.length && dialog.open && $('[data-offline-passes="save"]', dialog)) dialog.close();
   renderOffline();
 });
 window.addEventListener('storage', event => {
-  if (event.key === offlinePassKey) renderOffline();
+  if (event.key === 'gac-passport-v1' || event.key === null) {
+    const dialog = $('#care-dialog');
+    if (dialog.open && $('[data-offline-passport]', dialog)) dialog.close();
+  }
+  if (event.key !== offlinePassKey && event.key !== null) return;
+  // Another tab replaced or cleared the copy. A stale Remove button would
+  // delete the replacement, and an in-flight unlock could reveal old passes.
+  const dialog = $('#care-dialog');
+  if (dialog.open && $('[data-offline-passes]', dialog)) dialog.close();
+  renderOffline();
 });

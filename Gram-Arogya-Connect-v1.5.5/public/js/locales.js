@@ -2,6 +2,17 @@
 
 // Keys match the English UI text. Keep user-entered information separate.
 Object.assign(phraseBook, {
+  'Creating account…': ['खाता बनाया जा रहा है…','खाते तयार होत आहे…'],
+  'Logging in…': ['लॉग इन हो रहा है…','लॉग इन होत आहे…'],
+  'My notes': ['मेरे नोट्स','माझ्या नोंदी'],
+  'Show these notes to your clinician. Nothing has been sent.': ['ये नोट्स अपने डॉक्टर को दिखाएँ। कुछ भी भेजा नहीं गया है।','या नोंदी तुमच्या डॉक्टरांना दाखवा. काहीही पाठवलेले नाही.'],
+  'Online': ['ऑनलाइन','ऑनलाइन'],
+  'On': ['चालू','सुरू'],
+  'Unmute': ['माइक चालू करें','माइक सुरू करा'],
+  'Show': ['दिखाएँ','दाखवा'],
+  'Preview only': ['केवल पूर्वावलोकन','फक्त पूर्वावलोकन'],
+  'Waiting for device access…': ['अनुमति की प्रतीक्षा है…','परवानगीची वाट पाहत आहे…'],
+  'Device unavailable. Check browser permissions.': ['डिवाइस उपलब्ध नहीं है। ब्राउज़र की अनुमतियाँ जाँचें।','डिव्हाइस उपलब्ध नाही. ब्राउझरच्या परवानग्या तपासा.'],
   'Gram Arogya Connect': ['ग्राम आरोग्य कनेक्ट', 'ग्राम आरोग्य कनेक्ट'],
   'Gram Arogya': ['ग्राम आरोग्य', 'ग्राम आरोग्य'],
   'GRAM AROGYA': ['ग्राम आरोग्य', 'ग्राम आरोग्य'],

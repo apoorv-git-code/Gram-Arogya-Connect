@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Hospital dashboard · Gram Arogya Connect</title>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/desk.css">
@@ -34,17 +35,17 @@
           <small>Scan the visit pass with a USB scanner or type the token below the QR.</small>
           <button class="btn btn--primary">Open dashboard</button>
         </form>
-        <p role="status" id="status"></p>
-        <section id="visit" hidden>
-          <h2 id="name"></h2>
+        <p role="status" id="status" aria-atomic="true"></p>
+        <section id="visit" aria-labelledby="name" hidden>
+          <h2 id="name" tabindex="-1" aria-describedby="details"></h2>
           <p id="details"></p>
           <button class="btn btn--quiet" id="arrive">Check in patient</button>
-          <p id="record"></p>
+          <p id="record" role="status"></p>
           <form id="link" autocomplete="off">
             <label class="field"><span>Hospital record number</span><input required id="reference" maxlength="64" placeholder="e.g. OPD-1042"></label>
             <label class="check"><input required type="checkbox">I checked the patient’s identity against the hospital register and obtained permission to link this visit.</label>
-            <button class="btn btn--primary">Link this visit</button>
             <small>Only the reference is saved. No clinical records are transferred. This link cannot be edited from the desk.</small>
+            <button class="btn btn--primary">Link this visit</button>
           </form>
           <button class="text-btn" id="next">Clear patient</button>
         </section>

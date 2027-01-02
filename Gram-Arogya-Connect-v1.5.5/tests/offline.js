@@ -198,6 +198,62 @@ test('an encrypted offline pass retains the QR and excludes medical and desk dat
   await assert.rejects(vm.runInContext("derive('different phrase',decode(entry.salt)).then(key=>unseal(key,entry))",env));
 });
 
+test('saved pass dialogs close on cross-tab replacement and clear without closing unrelated dialogs', () => {
+  const handlers = {};
+  const node = () => ({dataset:{},after(){},before(){},setAttribute(){},replaceChildren(){},append(){}});
+  const dialog = {open:false,close(){this.open=false;}};
+  let content;
+  let saved = 'first';
+  const env = vm.createContext({
+    window:{addEventListener(name,handler){handlers[name]=handler;}},
+    document:{createElement:node,addEventListener(name,handler){handlers[name]=handler;}},
+    $(selector) {
+      if (selector === '#care-dialog') return dialog;
+      if (selector === '#care-dialog form') return content;
+      if (selector === '[data-offline-passport]') return 'offlinePassport' in content.dataset;
+      if (selector === '[data-offline-passes]') return 'offlinePasses' in content.dataset;
+      if (selector === '[data-offline-passport]') return 'offlinePassport' in content.dataset;
+      if (selector === '[data-offline-passes="save"]') return content.dataset.offlinePasses === 'save';
+      return node();
+    },
+    $$:()=>[], translate:s=>s, tr:s=>s, navigator:{onLine:true},
+    state:{profile:{},language:'en'},languageConfig:{en:{locale:'en-IN'}},
+    localStorage:{getItem:()=>saved},
+    passport(){dialog.open=true;content=node();}
+  });
+  vm.runInContext(read('js/offline.js'),env);
+  const key = vm.runInContext('offlinePassKey',env);
+  const button = vm.runInContext('unlockPasses',env);
+  button.onclick();
+  handlers.storage({key:'gac-language'});
+  handlers.storage({key:'gac-passport-v1'});
+  assert.equal(dialog.open,true);
+  saved = 'second';
+  handlers.storage({key});
+  assert.equal(dialog.open,false);
+  assert.equal(button.hidden,false);
+  button.onclick();
+  content = env.copy = node();
+  vm.runInContext('renderPassSnapshot(copy,{saved:Date.now(),visits:[]})',env);
+  saved = null;
+  handlers.storage({key:null});
+  assert.equal(dialog.open,false);
+  assert.equal(button.hidden,true);
+  content = node();
+  dialog.open = true;
+  handlers.storage({key});
+  assert.equal(dialog.open,true);
+  handlers.storage({key:null});
+  assert.equal(dialog.open,true);
+  content.dataset.offlinePassport = 'true';
+  handlers.storage({key:'gac-passport-v1'});
+  assert.equal(dialog.open,false);
+  vm.runInContext('openPassDialog(true)',env);
+  handlers['visits:updated']({detail:{visits:[]}});
+  assert.equal(dialog.open,false);
+  assert.throws(()=>vm.runInContext('passSnapshot()',env), /No available passes/);
+});
+
 test('a profile draft survives reload only in its owner’s encrypted household',async()=>{
   const store = new Map();
   const env = vm.createContext({

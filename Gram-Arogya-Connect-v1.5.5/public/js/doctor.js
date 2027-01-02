@@ -6,11 +6,13 @@ function listText(value) {
 }
 
 function sharedSummary(p) {
-  const updated = p.lastUpdatedAt ? new Date(p.lastUpdatedAt).toLocaleString('en-IN') : 'Not available';
+  const updated = p.lastUpdatedAt ? new Date(p.lastUpdatedAt).toLocaleString('en-IN', {
+    dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'
+  }) + ' IST' : 'Not available';
   return {
     heading: 'DOCTOR VIEW · READ ONLY',
     title: p.name || 'Patient',
-    message: 'Latest securely shared record · Updated ' + updated,
+    message: 'Last updated · ' + updated,
     fields: [
       ['Age', p.age || 'Not recorded'],
       ['Gender', p.gender || 'Not recorded'],
@@ -53,12 +55,12 @@ async function loadSharedRecord() {
   const token = new URLSearchParams(location.search).get('t');
   if (!token) return {title: 'Invalid QR link', message: 'This shared record link is incomplete.'};
   try {
-    const response = await fetch(`/api/v1/shared-record/${encodeURIComponent(token)}`, {cache:'no-store'});
+    const response = await fetch(`/api/v1/shared-record/${encodeURIComponent(token)}`, {cache:'no-store',signal:AbortSignal.timeout(15000)});
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.message || 'This shared record is unavailable.');
+    if (!response.ok) return {title:'Record unavailable',message:payload.message || 'Ask the patient to share a new QR code.'};
     return sharedSummary(payload.data);
-  } catch (error) {
-    return {title: 'Record unavailable', message: error.message};
+  } catch {
+    return {title: 'Record unavailable', message: 'Check your connection and reload this page to verify the link again.'};
   }
 }
 

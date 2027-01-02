@@ -1,23 +1,42 @@
 #care-dialog {
   margin:auto; color:var(--ink); background:var(--paper); border:1px solid var(--line);
-  border-radius:24px; padding:24px; width:min(94vw,490px); max-height:88dvh;
+  border-radius:24px; padding:clamp(16px,4vw,24px); width:min(94vw,490px); max-height:88dvh;
+  overscroll-behavior:contain;
   box-shadow:var(--shadow-lg); overflow-wrap:anywhere;
 }
 #care-dialog::backdrop { background:rgba(4,34,31,.55) }
 #care-dialog header,.care-controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:12px 0 }
-#care-dialog header { justify-content:space-between; margin-top:0 }
+#care-dialog header { justify-content:space-between; margin-top:0; flex-wrap:nowrap }
+#care-dialog h2 { min-width:0 }
+#care-dialog > .text-btn,.care-form [role=alert] { color:var(--red) }
+.care-form [role=alert]:empty { display:none }
 #care-dialog pre,#print-sheet { font:inherit; white-space:pre-wrap; line-height:1.85 }
 #care-dialog img {width:100%;height:auto}
 .care-row {display:flex; align-items:center; justify-content:space-between; width:100%; padding:15px 0; border-bottom:1px solid var(--line); text-align:left; font-weight:600; color:var(--green); overflow-wrap:anywhere}
 .care-row:hover { color:var(--ink); background:var(--mint) }
-.care-form {display:grid;gap:18px;margin-top:12px;align-content:start}
+.care-form {display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:12px;align-content:start}
 .care-form label {font-weight:600;display:block}
 .care-form input:not([type=checkbox]) {display:block; padding:12px; background:var(--canvas); color:var(--ink); border:1px solid var(--line); border-radius:12px; width:100%;min-width:0;margin-top:6px}
 .care-form p,#care-dialog small {color:var(--muted);font-size:.92rem}
 .care-form input[type=checkbox] {width:20px;height:20px;vertical-align:middle}
-#medicine-list strong {flex:1;min-width:110px;overflow-wrap:anywhere}
-#medicine-list [aria-pressed=true] {background:var(--mint);color:var(--green)}
-#who {margin:0 0 14px;min-height:36px;overflow-wrap:anywhere;max-width:100%}
+.care-form .family-consent {display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.family-consent input {flex:none;margin:2px 0;accent-color:var(--green)}
+#family-list {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:22px}
+#family-list button {padding:12px;border:1px solid var(--line);border-radius:12px;gap:10px}
+#family-list [aria-current] {background:var(--mint);border-color:var(--green)}
+#family-list [aria-current]::after {content:'✓';font-weight:700}
+#reminder {margin-top:0}
+#medicine-list > p {margin-top:12px;color:var(--muted);line-height:1.6}
+#medicine-list .care-controls {border-top:1px solid var(--line);padding-top:14px;gap:8px;margin-bottom:0}
+#medicine-list strong {flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+#medicine-list time {display:block;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+#medicine-list [aria-pressed=true] {background:var(--green-dark);color:white}
+#medicine-list .text-btn:hover {color:var(--red);background:var(--red-soft);border-radius:12px}
+@media (max-width:560px) {
+  #medicine-list strong {flex-basis:100%}
+  #medicine-list .btn {flex:1;padding-inline:10px}
+}
+#who {margin:0 0 14px;min-height:44px;overflow-wrap:anywhere;max-width:100%}
 #open-pass {display:block;margin:auto}
 #next-care {overflow-wrap:anywhere}
 .assistant-drawer {grid-template-rows:auto minmax(0,1fr) auto auto auto}

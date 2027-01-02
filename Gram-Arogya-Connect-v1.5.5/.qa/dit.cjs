@@ -71,7 +71,9 @@ async function main() {
     await page.locator('[data-page="appointments"]:visible').first().click();
     await page.click('#choose-facility');
     await action('auth/location','#partner-list button');
-    await page.locator('#date-options button').nth(1).click();
+    const today = require('../src/validators/appointmentValidator');
+    const sameDay = today.availableSlots(today.indiaClock().slice(0,10)).length > 0;
+    await page.locator('#date-options button').nth(sameDay ? 0 : 1).click();
     await page.locator('#slot-options button').first().click();
     const pass=await action('appointments','#book-button');
     assert.ok(pass.partner);
@@ -87,6 +89,35 @@ async function main() {
     await desk.getByText('Linked to hospital record OPD-1042').waitFor();
     await page.getByText('Hospital record linked').first().waitFor();
     console.log('Desk linked and patient saw update');
+    await page.locator('#date-options button').nth(2).click();
+    await page.locator('#slot-options button').first().click();
+    const extra = await action('appointments','#book-button');
+    const extraCard = page.locator('.visit-pass').filter({hasText:extra.tokenNumber});
+    await extraCard.locator('button').click();
+    await extraCard.waitFor({state:'detached'});
+    await page.waitForSelector('.visit-pass');
+    await page.getByRole('button',{name:'Save passes offline'}).click();
+    await page.fill('#care-dialog input',password);
+    await page.click('#care-dialog form button');
+    await page.waitForSelector('#care-dialog',{state:'hidden'});
+    await page.context().setOffline(true);
+    await page.locator('.offline-actions').getByText('Open saved passes').click();
+    await page.fill('#care-dialog input',password);
+    await page.click('#care-dialog form button');
+    await page.waitForSelector('.offline-copy img');
+    const copy = await page.innerText('.offline-copy');
+    assert.ok(copy.includes(pass.tokenNumber) && !copy.includes(extra.tokenNumber));
+    await page.keyboard.press('Escape');
+    await page.context().setOffline(false);
+    await page.click('#queue-refresh');
+    console.log('Cancellation and encrypted offline visit QR passed');
+    if (sameDay) {
+      await desk.click('#arrive');
+      await desk.waitForSelector('#arrive:disabled:has-text("Checked in")');
+      await page.waitForSelector('.visit-pass:has-text("Checked in")');
+      assert.equal(await page.isVisible('.visit-pass button'),false);
+      console.log('Check-in reached the patient and locked cancellation');
+    }
     await page.reload();
     await page.locator('[data-action="profile"]:visible').first().click();
     await page.fill('#profile-age','35');
@@ -141,6 +172,10 @@ async function main() {
     await loginWorker();
     await page.locator('#asha-patient-list').getByText('Asha Rao',{exact:false}).first().waitFor();
     console.log('Verified ASHA, assigned roster visible');
+    await page.click('#asha-patient-list button');
+    await action('sync/asha','#asha-patient-record .btn--primary');
+    await page.waitForSelector('#asha-patient-record button:disabled:has-text("Visited today")');
+    console.log('ASHA visit synced');
     assert.deepEqual(issues,[]);
     console.log('Refresh, logout OK');
   } finally {

@@ -73,6 +73,7 @@ $('#auth-forgot').onclick = () => {
     $('#auth-login').value = form.loginId.value.trim();
     d.close();
     $('#auth-error').textContent = tr('Password updated. Log in with your new password.','पासवर्ड बदल गया। नए पासवर्ड से लॉग इन करें।','पासवर्ड बदलला. नवीन पासवर्डने लॉग इन करा.');
+    $('#auth-error').setAttribute('data-success','');
     $('#auth-password').focus();
   };
 };
